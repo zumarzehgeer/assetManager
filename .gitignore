@@ -1,0 +1,52 @@
+# Personal planning notes: never in the public repo (plan F44)
+IMPLEMENTATION_PLAN.md
+
+# Dependencies
+node_modules/
+
+# Build output and caches
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.eslintcache
+
+# Expo / React Native
+.expo/
+web-build/
+expo-env.d.ts
+android/
+ios/
+*.apk
+*.aab
+
+# Signing keys and credentials: never commit
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+credentials.json
+google-services.json
+service-account*.json
+
+# Environment files (keep the .example ones)
+.env
+.env.*
+!.env.example
+
+# Data exports: real financial data never goes in the repo
+*.csv
+asset-manager-export-*.zip
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*

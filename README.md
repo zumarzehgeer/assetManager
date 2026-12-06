@@ -1,0 +1,61 @@
+# Asset Manager
+
+**Are my assets paying for my life yet?**
+
+A personal finance app for Android. You log what you spend and what each asset earns: a rented room, a fixed deposit, a freelance client. It shows which assets pay for your essentials and how long your savings last. Entries are manual and fast, everything works offline, and the app never gives investment advice.
+
+> Status: early development. "Asset Manager" is a working name.
+
+## What it calculates
+
+- **Net cash flow**: income minus all spending for the month
+- **Freedom ratio**: what your assets earn (after their costs) divided by your essential spending
+- **Runway**: how many months your cash lasts at your current spending
+- **Per asset**: net income, yearly yield and payback progress
+
+## Tech
+
+| Part              | Stack                                                          |
+| ----------------- | -------------------------------------------------------------- |
+| Phone app         | Expo (React Native), TypeScript, SQLite on the phone (offline) |
+| API               | Node, Fastify, TypeScript, PostgreSQL                          |
+| Shared code       | Pure calculation package and Zod schemas used by both          |
+| Tests and quality | Vitest, ESLint, Prettier, GitHub Actions                       |
+
+Money is stored as whole paise (integers), never as decimals.
+
+## Repository layout
+
+```
+apps/
+  mobile/        Expo app (coming soon)
+  api/           Fastify API (coming soon)
+packages/
+  core/          pure money calculations, fully unit-tested
+  contracts/     Zod schemas shared by the app and the API
+```
+
+## Getting started
+
+You need Node 24 or later (see `.nvmrc`) and, for the API, Docker.
+
+```bash
+npm install
+npm run check      # lint, formatting, type-check and tests
+npm run db:up      # local Postgres in Docker (test data only)
+```
+
+## Scripts
+
+| Script                      | What it does                       |
+| --------------------------- | ---------------------------------- |
+| `npm test`                  | Runs every package's tests         |
+| `npm run typecheck`         | Type-checks every package          |
+| `npm run lint`              | ESLint across the repo             |
+| `npm run format`            | Formats files with Prettier        |
+| `npm run check`             | Everything CI runs                 |
+| `npm run db:up` / `db:down` | Starts or stops the local Postgres |
+
+## Privacy
+
+Your data is yours: you can export it as CSV at any time and delete your account from inside the app. No ads, and no selling or sharing of data.
