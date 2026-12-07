@@ -2,7 +2,7 @@ import { Pressable, View } from 'react-native';
 
 import { MIN_TOUCH, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface Segment<T extends string> {
   value: T;

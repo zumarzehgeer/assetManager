@@ -5,6 +5,23 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/**
+ * Architecture boundaries (docs/ARCHITECTURE.md). Imports only point "down":
+ *   app (routes) → shell, dev, features → ui → theme → packages
+ * Anything outside a folder uses its public index ('@/ui', '@/features/home'), never a file inside it.
+ */
+const noDeepImports = {
+  group: ['@/ui/*', '@/theme/*', '@/shell/*', '@/features/*/*'],
+  message: "Import from the folder's public index instead, e.g. '@/ui' or '@/features/home'.",
+};
+const restrict = (...patterns) => ({
+  'no-restricted-imports': ['error', { patterns: [noDeepImports, ...patterns] }],
+});
+const upward = (names, why) => ({
+  group: names.flatMap((n) => [n, `${n}/*`]),
+  message: why,
+});
+
 export default tseslint.config(
   {
     ignores: [
@@ -36,6 +53,89 @@ export default tseslint.config(
   {
     files: ['apps/mobile/**/*.{ts,tsx}'],
     ...reactHooks.configs.flat.recommended,
+  },
+  // Boundaries inside the phone app.
+  {
+    files: ['apps/mobile/src/**/*.{ts,tsx}'],
+    rules: restrict(),
+  },
+  {
+    files: ['apps/mobile/src/dev/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(['@/app', '@/shell'], 'Dev screens must not depend on routes or the app shell.'),
+    ),
+  },
+  {
+    files: ['apps/mobile/src/features/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(
+        ['@/app', '@/dev', '@/shell'],
+        'Features must not depend on routes, dev screens or the app shell.',
+      ),
+    ),
+  },
+  {
+    files: ['apps/mobile/src/shell/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(
+        ['@/app', '@/dev', '@/features', '@/ui'],
+        'The shell wires fonts and navigation only; it sits beside the routes.',
+      ),
+    ),
+  },
+  {
+    files: ['apps/mobile/src/ui/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'expo-router', message: 'UI components must not know about navigation.' },
+          ],
+          patterns: [
+            noDeepImports,
+            upward(
+              ['@/app', '@/dev', '@/features', '@/shell'],
+              'The design system must not depend on screens, features or the app shell.',
+            ),
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/mobile/src/theme/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(
+        ['@/app', '@/dev', '@/features', '@/shell', '@/ui'],
+        'The theme is the bottom layer of the app.',
+      ),
+    ),
+  },
+  // Shared packages are plain TypeScript: no React, no Expo, nothing from the app.
+  {
+    files: ['packages/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'react',
+                'react-native',
+                'react-native-*',
+                'expo',
+                'expo-*',
+                '@expo/*',
+                '@/*',
+              ],
+              message: 'Shared packages must run anywhere (app, API, tests): no React or Expo.',
+            },
+          ],
+        },
+      ],
+    },
   },
   // CommonJS config files (jest.config.cjs and similar).
   {

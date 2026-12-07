@@ -28,13 +28,15 @@ Money is stored as whole paise (integers), never as decimals.
 
 ```
 apps/
-  mobile/        Expo (React Native) app; screens live in src/app, UI kit in src/ui
+  mobile/        Expo (React Native) app: routes in src/app, features, design system in src/ui
   api/           Fastify API (coming soon)
 packages/
   core/          pure money calculations, fully unit-tested
   contracts/     Zod schemas shared by the app and the API
 docs/
-  wireframes/    low-fidelity layouts for every screen
+  ARCHITECTURE.md  folders, layers and where new code goes
+  DESIGN.md        the design system
+  wireframes/      low-fidelity layouts for every screen
 ```
 
 ## Getting started

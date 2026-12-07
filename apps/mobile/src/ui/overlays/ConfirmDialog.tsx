@@ -2,8 +2,8 @@ import { Modal, StyleSheet, View } from 'react-native';
 
 import { useReduceMotion, useTheme } from '@/theme';
 
-import { Button } from './Button';
-import { Text } from './Text';
+import { Button } from '../controls/Button';
+import { Text } from '../primitives/Text';
 
 export interface ConfirmDialogProps {
   visible: boolean;

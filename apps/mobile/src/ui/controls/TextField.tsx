@@ -3,7 +3,7 @@ import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { MIN_TOUCH, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;

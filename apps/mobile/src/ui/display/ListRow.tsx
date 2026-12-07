@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { ICON_STROKE, MIN_TOUCH, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface ListRowProps {
   title: string;

@@ -1,3 +1,5 @@
+import { describe, expect, it } from 'vitest';
+
 import { allocateCoverage, type Essential } from './coverage';
 
 const ESSENTIALS: Essential[] = [

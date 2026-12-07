@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { IconButton } from './IconButton';
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface MonthSwitcherProps {
   /** For example "December 2026". The screen works out the dates. */

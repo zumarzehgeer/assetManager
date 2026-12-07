@@ -1,0 +1,101 @@
+# Architecture
+
+How the code is organised, and the rules that keep it that way. The visual design is in
+[DESIGN.md](DESIGN.md).
+
+## Repository
+
+```
+apps/
+  mobile/                 the Android app (Expo, React Native)
+  api/                    Fastify API (Phase 5)
+packages/
+  core/                   pure money calculations: no React, no database, fully unit-tested
+  contracts/              Zod schemas shared by the app and the API
+docs/                     design, architecture, wireframes
+```
+
+`packages/*` export raw TypeScript (`"main": "src/index.ts"`); there is no build step between them
+and the app.
+
+## Inside the app (`apps/mobile/src`)
+
+```
+app/                      routes only (expo-router). Each file is a thin wrapper around a screen.
+  (tabs)/                 Home, Entries, Assets, More
+  _layout.tsx             fonts, theme, navigation, toasts, error boundary
+features/                 one folder per feature: its screens, components and hooks
+  home/                   CoverageStack (the home screen's answer)
+dev/                      development-only screens: Design system, Home preview
+shell/                    app-level wiring used only by the layouts: font files, navigation theme
+ui/                       the design system: generic, reusable, knows nothing about features
+  primitives/             Text, Card, Screen, SectionHeader
+  controls/               Button, IconButton, Fab, Chip, SegmentedControl, Switch, TextField, ...
+  money/                  Money, LedgerRow, AmountKeypad (and its pure keypad logic)
+  display/                ListRow, StatTile, ProgressBar, Badge, Highlight
+  overlays/               Sheet, ConfirmDialog, Toast
+  feedback/               EmptyState, ErrorScreen
+theme/                    tokens, ThemeProvider, reduce-motion hook
+test/                     test helpers (renderWithTheme)
+```
+
+Coming in later phases, following the plan: `db/` (Drizzle schema, migrations, queries, Phase 3),
+`sync/` (Phase 6) and `lib/` (small app-only helpers, when one is first needed).
+
+## Layers
+
+Imports only point down. A layer may use anything below it, never anything above.
+
+```
+app (routes)
+  ↓
+shell, dev, features
+  ↓
+ui
+  ↓
+theme
+  ↓
+packages (core, contracts)
+```
+
+| Layer              | May import                                            | Must not import                                  |
+| ------------------ | ----------------------------------------------------- | ------------------------------------------------ |
+| `app/`             | everything below                                      | —                                                |
+| `shell/`           | `theme`, packages, `expo-router`, font files          | `ui`, `features`, `dev`                          |
+| `dev/`             | `features`, `ui`, `theme`, packages                   | `app`, `shell`                                   |
+| `features/<name>/` | `ui`, `theme`, packages, other features' public index | `app`, `dev`, `shell`                            |
+| `ui/`              | `theme`, packages                                     | `app`, `dev`, `features`, `shell`, `expo-router` |
+| `theme/`           | packages                                              | everything above it                              |
+| `packages/*`       | each other                                            | React, React Native, Expo, anything in the app   |
+
+**Public indexes.** Each folder exposes one `index.ts`. Code outside a folder imports from it
+(`@/ui`, `@/theme`, `@/features/home`), never from a file inside it. This lets files move inside a
+folder without touching callers, and keeps internals (such as the keypad's `applyKey`) private.
+
+**Why `shell/` is separate from `theme/`.** Every component imports the theme. If the theme also
+exported the navigation theme and font files, every component would load the router and the fonts
+with it, including in tests. Keeping that wiring in `shell/` keeps the theme light.
+
+These rules are enforced by ESLint (`no-restricted-imports` in `eslint.config.js`), so a wrong
+import fails `npm run lint` and CI.
+
+## Where does new code go?
+
+| You're writing                               | Put it in                                                     |
+| -------------------------------------------- | ------------------------------------------------------------- |
+| A calculation on money, dates or ratios      | `packages/core`, with Vitest tests first                      |
+| A schema the app and API both read           | `packages/contracts`                                          |
+| A component any screen could use             | `ui/<group>/`, exported from `ui/index.ts`                    |
+| A component, hook or screen for one feature  | `features/<feature>/`, exported from its `index.ts`           |
+| A new route                                  | `app/`, as a thin file that renders a screen from `features/` |
+| A colour, size or font                       | `theme/tokens.ts`, documented in DESIGN.md                    |
+| Fonts, navigation styling, other root wiring | `shell/`                                                      |
+| A screen only developers see                 | `dev/`, with a route that redirects home in release builds    |
+
+## Conventions
+
+- **Files:** components in `PascalCase.tsx`; logic in `camelCase.ts`. One component per file.
+- **Tests:** next to the code they test (`Money.tsx` and `Money.test.tsx`). The app uses Jest with React Native Testing Library; packages use Vitest.
+- **Exports:** named exports everywhere, except route files, which expo-router requires to export a default.
+- **Money:** always integer paise (`Paise`). Convert at the edges with `parseRupeesToPaise` and `formatINR`.
+- **Path alias:** `@/` is `apps/mobile/src/`.

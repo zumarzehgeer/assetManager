@@ -1,4 +1,4 @@
-import type { Paise } from '@asset-manager/core';
+import type { Paise } from './money';
 
 export interface Essential {
   id: string;

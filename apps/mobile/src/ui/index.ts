@@ -1,29 +1,47 @@
-export * from './AmountKeypad';
-export * from './Badge';
-export * from './Button';
-export * from './Card';
-export * from './CategoryGrid';
-export * from './Chip';
-export * from './ConfirmDialog';
-export * from './coverage';
-export * from './CoverageStack';
-export * from './EmptyState';
-export * from './ErrorScreen';
-export * from './Fab';
-export * from './Highlight';
-export * from './IconButton';
-export * from './keypad';
-export * from './LedgerRow';
-export * from './ListRow';
-export * from './Money';
-export * from './MonthSwitcher';
-export * from './ProgressBar';
-export * from './SectionHeader';
-export * from './Screen';
-export * from './SegmentedControl';
-export * from './Sheet';
-export * from './StatTile';
-export * from './Switch';
-export * from './Text';
-export * from './TextField';
-export * from './Toast';
+/**
+ * The design system's public API. Screens and features import from '@/ui' only,
+ * never from a file inside it (enforced by ESLint).
+ */
+
+// Primitives: text and layout.
+export * from './primitives/Card';
+export * from './primitives/Screen';
+export * from './primitives/SectionHeader';
+export * from './primitives/Text';
+
+// Controls: things you tap or type into.
+export * from './controls/Button';
+export * from './controls/CategoryGrid';
+export * from './controls/Chip';
+export * from './controls/Fab';
+export * from './controls/IconButton';
+export * from './controls/MonthSwitcher';
+export * from './controls/SegmentedControl';
+export * from './controls/Switch';
+export * from './controls/TextField';
+
+// Money: showing and entering amounts.
+export {
+  AmountKeypad,
+  displayAmount,
+  spokenAmount,
+  type AmountKeypadProps,
+} from './money/AmountKeypad';
+export * from './money/LedgerRow';
+export * from './money/Money';
+
+// Display: rows, tiles and status.
+export * from './display/Badge';
+export * from './display/Highlight';
+export * from './display/ListRow';
+export * from './display/ProgressBar';
+export * from './display/StatTile';
+
+// Overlays: sheets, dialogs and toasts.
+export * from './overlays/ConfirmDialog';
+export * from './overlays/Sheet';
+export * from './overlays/Toast';
+
+// Feedback: empty and error states.
+export * from './feedback/EmptyState';
+export * from './feedback/ErrorScreen';
