@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/theme';
+import { useReduceMotion, useTheme } from '@/theme';
 
 import { Text } from './Text';
 
@@ -19,12 +19,13 @@ export interface SheetProps {
 export function Sheet({ visible, onClose, title, children }: SheetProps) {
   const { colors, radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType={reduceMotion ? 'none' : 'slide'}
       onRequestClose={onClose}
       statusBarTranslucent
       navigationBarTranslucent

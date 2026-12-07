@@ -12,6 +12,7 @@ export * from './IconButton';
 export * from './keypad';
 export * from './ListRow';
 export * from './Money';
+export * from './MonthSwitcher';
 export * from './ProgressBar';
 export * from './SectionHeader';
 export * from './Screen';
