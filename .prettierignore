@@ -7,3 +7,4 @@ coverage
 android
 ios
 IMPLEMENTATION_PLAN.md
+apps/mobile/src/db/migrations

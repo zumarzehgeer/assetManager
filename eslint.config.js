@@ -8,10 +8,11 @@ import tseslint from 'typescript-eslint';
 /**
  * Architecture boundaries (docs/ARCHITECTURE.md). Imports only point "down":
  *   app (routes) → shell, dev, features → ui → theme → packages
+ *   app, dev, features → db → packages
  * Anything outside a folder uses its public index ('@/ui', '@/features/home'), never a file inside it.
  */
 const noDeepImports = {
-  group: ['@/ui/*', '@/theme/*', '@/shell/*', '@/features/*/*'],
+  group: ['@/db/*', '@/ui/*', '@/theme/*', '@/shell/*', '@/features/*/*'],
   message: "Import from the folder's public index instead, e.g. '@/ui' or '@/features/home'.",
 };
 const restrict = (...patterns) => ({
@@ -33,6 +34,7 @@ export default tseslint.config(
       '**/android/**',
       '**/ios/**',
       '**/expo-env.d.ts',
+      '**/db/migrations/**', // written by drizzle-kit
     ],
   },
   js.configs.recommended,
@@ -78,7 +80,7 @@ export default tseslint.config(
     files: ['apps/mobile/src/shell/**/*.{ts,tsx}'],
     rules: restrict(
       upward(
-        ['@/app', '@/dev', '@/features', '@/ui'],
+        ['@/app', '@/db', '@/dev', '@/features', '@/ui'],
         'The shell wires fonts and navigation only; it sits beside the routes.',
       ),
     ),
@@ -95,7 +97,7 @@ export default tseslint.config(
           patterns: [
             noDeepImports,
             upward(
-              ['@/app', '@/dev', '@/features', '@/shell'],
+              ['@/app', '@/db', '@/dev', '@/features', '@/shell'],
               'The design system must not depend on screens, features or the app shell.',
             ),
           ],
@@ -107,8 +109,17 @@ export default tseslint.config(
     files: ['apps/mobile/src/theme/**/*.{ts,tsx}'],
     rules: restrict(
       upward(
-        ['@/app', '@/dev', '@/features', '@/shell', '@/ui'],
+        ['@/app', '@/db', '@/dev', '@/features', '@/shell', '@/ui'],
         'The theme is the bottom layer of the app.',
+      ),
+    ),
+  },
+  {
+    files: ['apps/mobile/src/db/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(
+        ['@/app', '@/dev', '@/features', '@/shell', '@/theme', '@/ui'],
+        'The database layer knows nothing about screens or design.',
       ),
     ),
   },
@@ -139,7 +150,7 @@ export default tseslint.config(
   },
   // CommonJS config files (jest.config.cjs and similar).
   {
-    files: ['**/*.cjs'],
+    files: ['**/*.cjs', '**/babel.config.js', '**/metro.config.js'],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

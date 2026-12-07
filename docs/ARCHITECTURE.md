@@ -26,7 +26,13 @@ app/                      routes only (expo-router). Each file is a thin wrapper
   _layout.tsx             fonts, theme, navigation, toasts, error boundary
 features/                 one folder per feature: its screens, components and hooks
   home/                   CoverageStack (the home screen's answer)
-dev/                      development-only screens: Design system, Home preview
+db/                       the phone's database (SQLite through Drizzle)
+  schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
+  migrations/             written by drizzle-kit; never edit by hand
+  writes.ts               the only way synced rows change: checked, stamped, marked dirty
+  queries.ts, hooks.ts    reads, and live data for screens
+  seed.ts                 the starting categories, with fixed IDs
+dev/                      development-only screens: Design system, Home preview, Database check
 shell/                    app-level wiring used only by the layouts: font files, navigation theme
 ui/                       the design system: generic, reusable, knows nothing about features
   primitives/             Text, Card, Screen, SectionHeader
@@ -39,8 +45,7 @@ theme/                    tokens, ThemeProvider, reduce-motion hook
 test/                     test helpers (renderWithTheme)
 ```
 
-Coming in later phases, following the plan: `db/` (Drizzle schema, migrations, queries, Phase 3),
-`sync/` (Phase 6) and `lib/` (small app-only helpers, when one is first needed).
+Coming in later phases, following the plan: `sync/` (Phase 6) and `lib/` (small app-only helpers, when one is first needed).
 
 ## Inside the packages
 
@@ -55,6 +60,7 @@ core/src/
   liabilities.ts  loan balances and monthly outgo
   runway.ts       how long the cash lasts
   assets.ts       yield, payback, ranking
+  window.ts       how far back entries must be loaded
 contracts/src/
   entities.ts     Zod schemas for every synced record
   sync.ts         push, pull, errors and config messages
@@ -79,15 +85,18 @@ theme
 packages (core, contracts)
 ```
 
-| Layer              | May import                                            | Must not import                                  |
-| ------------------ | ----------------------------------------------------- | ------------------------------------------------ |
-| `app/`             | everything below                                      | —                                                |
-| `shell/`           | `theme`, packages, `expo-router`, font files          | `ui`, `features`, `dev`                          |
-| `dev/`             | `features`, `ui`, `theme`, packages                   | `app`, `shell`                                   |
-| `features/<name>/` | `ui`, `theme`, packages, other features' public index | `app`, `dev`, `shell`                            |
-| `ui/`              | `theme`, packages                                     | `app`, `dev`, `features`, `shell`, `expo-router` |
-| `theme/`           | packages                                              | everything above it                              |
-| `packages/*`       | each other                                            | React, React Native, Expo, anything in the app   |
+`db/` sits beside this stack: routes, `dev` and `features` may use it, and it uses only the packages.
+
+| Layer              | May import                                           | Must not import                                        |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| `app/`             | everything below                                     | —                                                      |
+| `shell/`           | `theme`, packages, `expo-router`, font files         | `db`, `ui`, `features`, `dev`                          |
+| `dev/`             | `features`, `db`, `ui`, `theme`, packages            | `app`, `shell`                                         |
+| `features/<name>/` | `db`, `ui`, `theme`, packages, other features' index | `app`, `dev`, `shell`                                  |
+| `db/`              | packages                                             | everything in the app                                  |
+| `ui/`              | `theme`, packages                                    | `db`, `app`, `dev`, `features`, `shell`, `expo-router` |
+| `theme/`           | packages                                             | everything above it                                    |
+| `packages/*`       | each other                                           | React, React Native, Expo, anything in the app         |
 
 **Public indexes.** Each folder exposes one `index.ts`. Code outside a folder imports from it
 (`@/ui`, `@/theme`, `@/features/home`), never from a file inside it. This lets files move inside a

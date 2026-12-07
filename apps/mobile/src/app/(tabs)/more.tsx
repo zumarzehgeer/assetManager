@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import {
   CalendarClock,
+  Database,
   Gauge,
   House,
   Landmark,
@@ -43,6 +44,14 @@ export default function MoreScreen() {
               title="Home preview"
               subtitle="The home screen with sample data"
               onPress={() => router.push('/preview-home')}
+              chevron
+              divider
+            />
+            <ListRow
+              icon={Database}
+              title="Database check"
+              subtitle="Add a test row and see that it stays"
+              onPress={() => router.push('/database')}
               chevron
             />
           </Card>

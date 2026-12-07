@@ -56,7 +56,7 @@ npm run db:up      # local Postgres in Docker (test data only)
 
    ```bash
    cd apps/mobile
-   npx expo start
+   npm start          # opens in Expo Go; plain `npx expo start` expects a development build
    ```
 
 3. Scan the QR code with Expo Go (your phone and computer must be on the same Wi-Fi).

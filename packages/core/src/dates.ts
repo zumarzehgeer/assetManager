@@ -63,6 +63,12 @@ const monthName = (month: Month): string => String(MONTH_NAMES[Number(month.slic
 /** "December 2026". */
 export const formatMonth = (month: Month): string => `${monthName(month)} ${month.slice(0, 4)}`;
 
+/** The calendar date on this device's clock. Pass the result in wherever "today" is needed. */
+export function localDate(now: Date): DateString {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
 /** "Today", "Yesterday" or "5 Dec 2026". */
 export function formatDay(date: DateString, today: DateString): string {
   if (date === today) return 'Today';

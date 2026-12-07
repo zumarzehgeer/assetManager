@@ -8,3 +8,4 @@ export * from './liabilities';
 export * from './model';
 export * from './money';
 export * from './runway';
+export * from './window';
