@@ -2,6 +2,7 @@ import { parseRupeesToPaise } from '@asset-manager/core';
 import { Redirect } from 'expo-router';
 import {
   Bus,
+  CalendarCheck,
   HeartPulse,
   House,
   Inbox,
@@ -24,12 +25,15 @@ import {
   Button,
   Card,
   CategoryGrid,
+  CoverageStack,
   Chip,
   ConfirmDialog,
   EmptyState,
   ErrorScreen,
   Fab,
+  Highlight,
   IconButton,
+  LedgerRow,
   ListRow,
   Money,
   MonthSwitcher,
@@ -106,7 +110,7 @@ export default function DesignSystemScreen() {
               <View
                 style={{
                   height: 40,
-                  borderRadius: theme.radius.input,
+                  borderRadius: theme.radius.control,
                   backgroundColor: theme.colors[key],
                   borderWidth: 1,
                   borderColor: theme.colors.border,
@@ -132,7 +136,44 @@ export default function DesignSystemScreen() {
           <Money paise={800000} kind="net" />
           <Money paise={10000000} />
           <Money paise={1000000000} alwaysShowPaise />
+          <Money paise={12450050} variant="display" />
+          <Money paise={18400000} estimate />
         </Card>
+
+        <SectionHeader title="Coverage stack" />
+        <CoverageStack
+          essentials={SAMPLE_CATEGORIES.slice(0, 4).map((c, i) => ({
+            id: c.id,
+            label: c.label,
+            paise: [1_200_000, 700_000, 150_000, 60_000][i] ?? 0,
+          }))}
+          assetIncomePaise={1_500_000}
+          periodLabel="so far this month"
+        />
+
+        <SectionHeader title="Ledger" />
+        <Card flush>
+          <LedgerRow label="Money in" value={<Money paise={2_100_000} kind="income" />} ruled />
+          <LedgerRow
+            label="Car loan"
+            note="₹6,200 a month"
+            value={<Money paise={18_400_000} estimate />}
+            ruled
+          />
+          <LedgerRow
+            label="Left over"
+            value={<Money paise={450_000} kind="net" variant="heading" />}
+            total
+          />
+        </Card>
+
+        <SectionHeader title="Highlighter" />
+        <Highlight
+          icon={CalendarCheck}
+          label="2 entries to confirm"
+          detail="Rent and salary were due on the 1st"
+          onPress={() => toast.show({ message: 'Opens the entries to confirm' })}
+        />
 
         <SectionHeader title="Buttons" />
         <Row>

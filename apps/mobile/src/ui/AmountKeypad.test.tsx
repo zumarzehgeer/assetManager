@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { renderWithTheme } from '@/test/render';
 
-import { AmountKeypad, displayAmount } from './AmountKeypad';
+import { AmountKeypad, displayAmount, spokenAmount } from './AmountKeypad';
 
 /** The keypad is controlled, so tests hold its value in state like a real screen would. */
 function Harness({ initial = '' }: { initial?: string }) {
@@ -79,5 +79,25 @@ describe('displayAmount', () => {
     ['999999999.99', '99,99,99,999.99'],
   ])('"%s" → "%s"', (input, expected) => {
     expect(displayAmount(input)).toBe(expected);
+  });
+});
+
+describe('AmountKeypad refused keys', () => {
+  it('does not report a change when a key is refused (a third decimal)', async () => {
+    const onChange = jest.fn();
+    await renderWithTheme(<AmountKeypad value="5.25" onChange={onChange} />);
+    await press('1');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('spokenAmount', () => {
+  it.each([
+    ['', 'empty'],
+    ['450', '450 rupees'],
+    ['450.5', '450 rupees 50 paise'],
+    ['0.05', '5 paise'],
+  ])('reads %j as %j', (input, expected) => {
+    expect(spokenAmount(input)).toBe(expected);
   });
 });

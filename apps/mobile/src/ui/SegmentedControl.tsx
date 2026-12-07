@@ -32,8 +32,8 @@ export function SegmentedControl<T extends string>({
         flexDirection: 'row',
         padding: spacing.xs,
         gap: spacing.xs,
-        borderRadius: radius.input + 2,
-        backgroundColor: colors.border,
+        borderRadius: radius.control + 4,
+        backgroundColor: colors.accentSoft,
       }}
     >
       {segments.map((segment) => {
@@ -51,13 +51,13 @@ export function SegmentedControl<T extends string>({
               alignItems: 'center',
               justifyContent: 'center',
               paddingHorizontal: spacing.xs,
-              borderRadius: radius.input,
-              backgroundColor: selected ? colors.surface : 'transparent',
+              borderRadius: radius.control,
+              backgroundColor: selected ? colors.accent : 'transparent',
             }}
           >
             <Text
               variant="label"
-              color={selected ? 'text' : 'textMuted'}
+              color={selected ? 'onAccent' : 'text'}
               numberOfLines={2}
               align="center"
             >

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import {
   CalendarClock,
   Gauge,
+  House,
   Landmark,
   Palette,
   Settings,
@@ -34,6 +35,14 @@ export default function MoreScreen() {
               title="Design system"
               subtitle="Every component in both themes"
               onPress={() => router.push('/design-system')}
+              chevron
+              divider
+            />
+            <ListRow
+              icon={House}
+              title="Home preview"
+              subtitle="The home screen with sample data"
+              onPress={() => router.push('/preview-home')}
               chevron
             />
           </Card>

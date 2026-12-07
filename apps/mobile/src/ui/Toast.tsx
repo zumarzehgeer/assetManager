@@ -34,8 +34,11 @@ interface ToastApi {
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-/** Space kept free at the bottom so toasts sit above the tab bar. */
-const TAB_BAR_CLEARANCE = 72;
+/**
+ * Space kept free at the bottom so toasts sit above the tab bar and the + button
+ * (tab bar about 56, FAB 60 plus its 16 margin, then 8 of air).
+ */
+const TAB_BAR_CLEARANCE = 140;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, radius, spacing, motion } = useTheme();

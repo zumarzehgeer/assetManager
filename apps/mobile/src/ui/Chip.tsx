@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { ICON_STROKE, useTheme } from '@/theme';
 
 import { Text } from './Text';
 
@@ -33,10 +33,10 @@ export function Chip({ label, icon: Icon, selected = false, onPress }: ChipProps
         borderWidth: 1,
         borderColor: selected ? colors.accent : colors.border,
         backgroundColor: selected ? colors.accentSoft : colors.surface,
-        opacity: pressed ? 0.8 : 1,
+        opacity: pressed ? 0.85 : 1,
       })}
     >
-      {Icon ? <Icon size={16} color={fg} /> : null}
+      {Icon ? <Icon size={16} strokeWidth={ICON_STROKE} color={fg} /> : null}
       <Text variant="label" style={{ color: fg }}>
         {label}
       </Text>

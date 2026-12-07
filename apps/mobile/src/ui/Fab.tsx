@@ -28,7 +28,7 @@ export function Fab({ label = 'Add entry', bottom = 16, ...rest }: FabProps) {
         },
       ]}
     >
-      <Plus size={28} color={colors.onAccent} />
+      <Plus size={28} strokeWidth={2.25} color={colors.onAccent} />
     </Pressable>
   );
 }

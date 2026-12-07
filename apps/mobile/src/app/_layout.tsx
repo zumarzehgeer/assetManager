@@ -1,6 +1,6 @@
-import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
-import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
-import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { AnekLatin_400Regular } from '@expo-google-fonts/anek-latin/400Regular';
+import { AnekLatin_500Medium } from '@expo-google-fonts/anek-latin/500Medium';
+import { AnekLatin_600SemiBold } from '@expo-google-fonts/anek-latin/600SemiBold';
 import { useFonts } from 'expo-font';
 import {
   DarkTheme,
@@ -54,7 +54,8 @@ function RootNavigator() {
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
-            headerStyle: { backgroundColor: colors.surface },
+            headerStyle: { backgroundColor: colors.bg },
+            headerShadowVisible: false,
             headerTintColor: colors.text,
             headerTitleStyle: { fontFamily: fontFamily.semibold },
             contentStyle: { backgroundColor: colors.bg },
@@ -62,6 +63,7 @@ function RootNavigator() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
+          <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
         </Stack>
       </ToastProvider>
     </NavigationThemeProvider>
@@ -70,9 +72,9 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
+    AnekLatin_400Regular,
+    AnekLatin_500Medium,
+    AnekLatin_600SemiBold,
   });
 
   useEffect(() => {

@@ -1,8 +1,9 @@
-import { groupIndian } from '@asset-manager/core';
+import { groupIndian, parseRupeesToPaise, spokenINR } from '@asset-manager/core';
+import * as Haptics from 'expo-haptics';
 import { Delete } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { MIN_TOUCH, useTheme } from '@/theme';
+import { ICON_STROKE, MIN_TOUCH, typography, useTheme } from '@/theme';
 
 import { applyKey, backspace, type KeypadKey } from './keypad';
 import { Text } from './Text';
@@ -28,6 +29,15 @@ export function displayAmount(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
+/** Paise in the display are set smaller, matching <Money> at display size. */
+const PAISE_FONT_SIZE = Math.round(typography.display.fontSize * 0.6);
+
+/** What a screen reader says for the typed text, e.g. "450 rupees 50 paise". */
+export function spokenAmount(value: string): string {
+  const paise = parseRupeesToPaise(value);
+  return value === '' || paise === null ? 'empty' : spokenINR(paise);
+}
+
 /**
  * Number pad for entering amounts, with no system keyboard (plan 9.3).
  * Tap backspace to delete one character; long-press it to clear.
@@ -35,6 +45,14 @@ export function displayAmount(value: string): string {
 export function AmountKeypad({ value, onChange }: AmountKeypadProps) {
   const { colors, spacing, radius } = useTheme();
   const shown = displayAmount(value);
+  const [rupees, paise] = shown.split('.');
+
+  /** Change the amount; tick only when a key actually changed it, so a refused key feels different. */
+  const press = (next: string) => {
+    if (next === value) return;
+    void Haptics.selectionAsync();
+    onChange(next);
+  };
 
   return (
     <View style={{ gap: spacing.lg }}>
@@ -47,14 +65,22 @@ export function AmountKeypad({ value, onChange }: AmountKeypadProps) {
           style={{ flex: 1 }}
           color={value === '' ? 'textMuted' : 'text'}
           accessibilityLiveRegion="polite"
-          accessibilityLabel={`Amount: ${value === '' ? 'empty' : `${value} rupees`}`}
+          accessibilityLabel={`Amount: ${spokenAmount(value)}`}
           testID="amount-display"
         >
-          ₹{shown}
+          ₹{rupees}
+          {paise !== undefined ? (
+            <Text variant="display" color="textMuted" tabular style={{ fontSize: PAISE_FONT_SIZE }}>
+              .{paise}
+            </Text>
+          ) : null}
         </Text>
         <Pressable
-          onPress={() => onChange(backspace(value))}
-          onLongPress={() => onChange('')}
+          onPress={() => press(backspace(value))}
+          onLongPress={() => {
+            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            onChange('');
+          }}
           disabled={value === ''}
           accessibilityRole="button"
           accessibilityLabel="Delete last digit"
@@ -65,7 +91,7 @@ export function AmountKeypad({ value, onChange }: AmountKeypadProps) {
             { borderRadius: radius.full, opacity: value === '' ? 0.3 : pressed ? 0.6 : 1 },
           ]}
         >
-          <Delete size={28} color={colors.text} />
+          <Delete size={28} strokeWidth={ICON_STROKE} color={colors.text} />
         </Pressable>
       </View>
 
@@ -75,7 +101,7 @@ export function AmountKeypad({ value, onChange }: AmountKeypadProps) {
             {row.map((key) => (
               <Pressable
                 key={key}
-                onPress={() => onChange(applyKey(value, key))}
+                onPress={() => press(applyKey(value, key))}
                 accessibilityRole="button"
                 accessibilityLabel={
                   key === '.' ? 'Decimal point' : key === '00' ? 'Double zero' : key
@@ -83,9 +109,8 @@ export function AmountKeypad({ value, onChange }: AmountKeypadProps) {
                 style={({ pressed }) => [
                   styles.key,
                   {
-                    borderRadius: radius.card,
-                    backgroundColor: pressed ? colors.border : colors.surface,
-                    borderColor: colors.border,
+                    borderRadius: radius.control,
+                    backgroundColor: pressed ? colors.accentSoft : colors.bg,
                   },
                 ]}
               >
@@ -118,7 +143,6 @@ const styles = StyleSheet.create({
   key: {
     flex: 1,
     minHeight: 56,
-    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -44,7 +44,7 @@ export function Switch({ label, description, value, onValueChange, disabled }: S
         <RNSwitch
           value={value}
           disabled={disabled}
-          trackColor={{ false: colors.border, true: colors.accent }}
+          trackColor={{ false: colors.borderStrong, true: colors.accent }}
           thumbColor={colors.surfaceRaised}
         />
       </View>

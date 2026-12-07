@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { ICON_STROKE, useTheme } from '@/theme';
 
 import { Button } from './Button';
 import { Text } from './Text';
@@ -28,7 +28,7 @@ export function EmptyState({ icon: Icon, title, message, actionLabel, onAction }
           justifyContent: 'center',
         }}
       >
-        <Icon size={30} color={colors.accent} />
+        <Icon size={30} strokeWidth={ICON_STROKE} color={colors.accent} />
       </View>
       <Text variant="heading" align="center">
         {title}
