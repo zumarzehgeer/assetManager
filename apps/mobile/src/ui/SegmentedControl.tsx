@@ -1,6 +1,6 @@
 import { Pressable, View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { MIN_TOUCH, useTheme } from '@/theme';
 
 import { Text } from './Text';
 
@@ -47,14 +47,20 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={segment.label}
             style={{
               flex: 1,
-              minHeight: 40,
+              minHeight: MIN_TOUCH,
               alignItems: 'center',
               justifyContent: 'center',
+              paddingHorizontal: spacing.xs,
               borderRadius: radius.input,
               backgroundColor: selected ? colors.surface : 'transparent',
             }}
           >
-            <Text variant="label" color={selected ? 'text' : 'textMuted'} numberOfLines={1}>
+            <Text
+              variant="label"
+              color={selected ? 'text' : 'textMuted'}
+              numberOfLines={2}
+              align="center"
+            >
               {segment.label}
             </Text>
           </Pressable>

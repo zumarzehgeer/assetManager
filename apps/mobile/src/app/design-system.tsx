@@ -32,6 +32,7 @@ import {
   IconButton,
   ListRow,
   Money,
+  MonthSwitcher,
   ProgressBar,
   Screen,
   SectionHeader,
@@ -77,6 +78,7 @@ export default function DesignSystemScreen() {
   const [amount, setAmount] = useState('');
   const [kind, setKind] = useState<'expense' | 'income' | 'asset_cost' | 'emi'>('expense');
   const [chip, setChip] = useState('month');
+  const [monthsBack, setMonthsBack] = useState(0);
   const [note, setNote] = useState('');
   const [lock, setLock] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -150,6 +152,14 @@ export default function DesignSystemScreen() {
           <Badge label="Not enough data" />
           <Badge label="Over budget" tone="negative" />
         </Row>
+
+        <SectionHeader title="Month switcher" />
+        <MonthSwitcher
+          label={monthsBack === 0 ? 'This month' : `${monthsBack} months ago`}
+          onPrevious={() => setMonthsBack(monthsBack + 1)}
+          onNext={() => setMonthsBack(monthsBack - 1)}
+          nextDisabled={monthsBack === 0}
+        />
 
         <SectionHeader title="Chips and segments" />
         <Row>

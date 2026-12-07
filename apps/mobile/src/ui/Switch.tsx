@@ -1,4 +1,4 @@
-import { Switch as RNSwitch, View } from 'react-native';
+import { Pressable, Switch as RNSwitch, View } from 'react-native';
 
 import { MIN_TOUCH, useTheme } from '@/theme';
 
@@ -12,16 +12,23 @@ export interface SwitchProps {
   disabled?: boolean;
 }
 
-/** A labelled on/off row. The whole row is one accessible control. */
+/** A labelled on/off row. The whole row is one control, so it is easy to tap. */
 export function Switch({ label, description, value, onValueChange, disabled }: SwitchProps) {
   const { colors, spacing } = useTheme();
   return (
-    <View
+    <Pressable
+      onPress={() => onValueChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityHint={description}
+      accessibilityState={{ checked: value, disabled }}
       style={{
         minHeight: MIN_TOUCH,
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.md,
+        opacity: disabled ? 0.5 : 1,
       }}
     >
       <View style={{ flex: 1, gap: 2 }}>
@@ -32,14 +39,15 @@ export function Switch({ label, description, value, onValueChange, disabled }: S
           </Text>
         ) : null}
       </View>
-      <RNSwitch
-        value={value}
-        onValueChange={onValueChange}
-        disabled={disabled}
-        accessibilityLabel={label}
-        trackColor={{ false: colors.border, true: colors.accent }}
-        thumbColor={colors.surfaceRaised}
-      />
-    </View>
+      {/* Drawn only: the row above handles taps and screen readers. */}
+      <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+        <RNSwitch
+          value={value}
+          disabled={disabled}
+          trackColor={{ false: colors.border, true: colors.accent }}
+          thumbColor={colors.surfaceRaised}
+        />
+      </View>
+    </Pressable>
   );
 }

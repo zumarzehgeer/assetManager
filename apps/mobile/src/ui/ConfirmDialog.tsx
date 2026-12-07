@@ -1,6 +1,6 @@
 import { Modal, StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { useReduceMotion, useTheme } from '@/theme';
 
 import { Button } from './Button';
 import { Text } from './Text';
@@ -28,12 +28,13 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   const { colors, radius, spacing } = useTheme();
+  const reduceMotion = useReduceMotion();
 
   return (
     <Modal
       visible={visible}
       transparent
-      animationType="fade"
+      animationType={reduceMotion ? 'none' : 'fade'}
       onRequestClose={onCancel}
       statusBarTranslucent
       navigationBarTranslucent

@@ -11,7 +11,7 @@ import {
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useTheme } from '@/theme';
+import { useReduceMotion, useTheme } from '@/theme';
 
 import { Text } from './Text';
 
@@ -40,6 +40,9 @@ const TAB_BAR_CLEARANCE = 72;
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { colors, radius, spacing, motion } = useTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
+  const fadeIn = reduceMotion ? 0 : motion.normal;
+  const fadeOut = reduceMotion ? 0 : motion.fast;
   const [toast, setToast] = useState<ToastState | null>(null);
   // Created once and kept for the provider's lifetime.
   const [opacity] = useState(() => new Animated.Value(0));
@@ -48,10 +51,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const hide = useCallback(() => {
     Animated.timing(opacity, {
       toValue: 0,
-      duration: motion.fast,
+      duration: fadeOut,
       useNativeDriver: true,
     }).start(() => setToast(null));
-  }, [opacity, motion.fast]);
+  }, [opacity, fadeOut]);
 
   const show = useCallback((options: ToastOptions) => {
     setToast({ ...options, id: nextId.current++ });
@@ -62,12 +65,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (!toast) return;
     Animated.timing(opacity, {
       toValue: 1,
-      duration: motion.normal,
+      duration: fadeIn,
       useNativeDriver: true,
     }).start();
     const timer = setTimeout(hide, toast.durationMs ?? 4000);
     return () => clearTimeout(timer);
-  }, [toast, opacity, hide, motion.normal]);
+  }, [toast, opacity, hide, fadeIn]);
 
   const api = useMemo(() => ({ show, hide }), [show, hide]);
 
@@ -107,7 +110,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 accessibilityRole="button"
                 accessibilityLabel={toast.actionLabel}
                 hitSlop={8}
-                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md }}
+                style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: spacing.md }}
               >
                 <Text variant="label" style={{ color: colors.accentSoft }}>
                   {toast.actionLabel}

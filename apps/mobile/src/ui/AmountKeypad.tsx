@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   },
   key: {
     flex: 1,
-    height: 56,
+    minHeight: 56,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
