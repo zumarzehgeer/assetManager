@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { useDatabaseSetup } from '@/db';
 import { fontAssets, headerOptions, navigationTheme } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
 import { ErrorScreen, ToastProvider } from '@/ui';
@@ -17,6 +18,11 @@ void SplashScreen.preventAutoHideAsync();
 
 /** Any crash inside a screen lands here instead of closing the app. */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  // A failure during startup happens while the splash screen is still up.
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
+
   return (
     <ThemeProvider>
       <ErrorScreen onRetry={retry} />
@@ -38,6 +44,7 @@ function RootNavigator() {
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
+          <Stack.Screen name="database" options={{ title: 'Database check' }} />
         </Stack>
       </ToastProvider>
     </NavigationThemeProvider>
@@ -47,12 +54,16 @@ function RootNavigator() {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontAssets);
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) void SplashScreen.hideAsync();
-  }, [fontsLoaded, fontError]);
+  const databaseReady = useDatabaseSetup();
+  // If the fonts fail, carry on with system fonts.
+  const ready = databaseReady && (fontsLoaded || fontError !== null);
 
-  // Keep the splash screen up until fonts are ready. If they fail, carry on with system fonts.
-  if (!fontsLoaded && !fontError) return null;
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
+
+  // Keep the splash screen up until the database and fonts are ready.
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>

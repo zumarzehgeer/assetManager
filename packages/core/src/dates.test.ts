@@ -10,6 +10,7 @@ import {
   lastDayOfMonth,
   monthOf,
   monthRange,
+  localDate,
 } from './dates';
 
 describe('isDateString', () => {
@@ -68,5 +69,12 @@ describe('labels', () => {
     expect(formatDay('2026-12-07', '2026-12-07')).toBe('Today');
     expect(formatDay('2026-12-06', '2026-12-07')).toBe('Yesterday');
     expect(formatDay('2026-12-05', '2026-12-07')).toBe('5 Dec 2026');
+  });
+});
+
+describe('localDate', () => {
+  it("is the calendar date on the phone's own clock", () => {
+    expect(localDate(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
+    expect(localDate(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
   });
 });
