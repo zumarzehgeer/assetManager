@@ -99,7 +99,7 @@ export function parseRupeesToPaise(input: string): Paise | null {
   const match = RUPEE_INPUT.exec(cleaned);
   if (!match) return null;
 
-  const whole = match[1] ?? '';
+  const whole = String(match[1]); // the first group always matches, if only ""
   const fraction = match[2] ?? '';
   if (whole === '' && fraction === '') return null;
 

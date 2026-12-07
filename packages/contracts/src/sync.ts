@@ -1,0 +1,90 @@
+/** Messages between the phone and the API (plan section 7). */
+import { z } from 'zod';
+
+import {
+  assetSchema,
+  cashSnapshotSchema,
+  categorySchema,
+  entrySchema,
+  liabilitySchema,
+  recurringRuleSchema,
+} from './entities';
+
+/** In dependency order: parents are pushed before the rows that point at them. */
+export const SYNC_TABLES = [
+  'categories',
+  'assets',
+  'liabilities',
+  'recurringRules',
+  'entries',
+  'cashSnapshots',
+] as const;
+export type SyncTable = (typeof SYNC_TABLES)[number];
+
+export const syncSchemas = {
+  categories: categorySchema,
+  assets: assetSchema,
+  liabilities: liabilitySchema,
+  recurringRules: recurringRuleSchema,
+  entries: entrySchema,
+  cashSnapshots: cashSnapshotSchema,
+} satisfies Record<SyncTable, z.ZodType>;
+
+export const SYNC_BATCH_SIZE = 500;
+
+/**
+ * Rows are deliberately unchecked here. Each is validated on its own with `syncSchemas`,
+ * so one bad row is reported as `invalid` instead of failing the whole batch (F41).
+ */
+const rowEnvelope = z.object({ table: z.enum(SYNC_TABLES), row: z.unknown() });
+
+export const pushRequestSchema = z.object({
+  rows: z.array(rowEnvelope).max(SYNC_BATCH_SIZE),
+});
+
+export const pushResponseSchema = z.object({
+  results: z.array(
+    z.object({
+      table: z.enum(SYNC_TABLES),
+      id: z.string(),
+      /** `rejected`: the server's copy is newer. `invalid`: the row failed validation. */
+      status: z.enum(['accepted', 'rejected', 'invalid']),
+    }),
+  ),
+});
+
+export const pullQuerySchema = z.object({
+  since: z.coerce.number().int().nonnegative(),
+});
+
+export const pullResponseSchema = z.object({
+  rows: z.array(rowEnvelope).max(SYNC_BATCH_SIZE),
+  /** Pass as `since` next time. */
+  cursor: z.int().nonnegative(),
+  hasMore: z.boolean(),
+});
+
+export const API_ERROR_CODES = [
+  /** Sign in again; local data stays (F46). */
+  'session_expired',
+  /** Sign out and ask whether to keep or wipe local data (F34). */
+  'account_deleted',
+  /** The cursor is older than the oldest purged delete (F22). */
+  'resync_required',
+] as const;
+
+export const apiErrorSchema = z.object({
+  code: z.enum(API_ERROR_CODES),
+  message: z.string(),
+});
+
+/** `GET /v1/config` (F18). */
+export const configResponseSchema = z.object({
+  minAppVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
+});
+
+export type PushRequest = z.infer<typeof pushRequestSchema>;
+export type PushResponse = z.infer<typeof pushResponseSchema>;
+export type PullResponse = z.infer<typeof pullResponseSchema>;
+export type ApiError = z.infer<typeof apiErrorSchema>;
+export type ConfigResponse = z.infer<typeof configResponseSchema>;

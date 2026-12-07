@@ -39,6 +39,6 @@ export function allocateCoverage(essentials: Essential[], assetIncomePaise: Pais
   });
   const totalPaise = sorted.reduce((sum, e) => sum + e.paise, 0);
   const coveredTotal = rows.reduce((sum, r) => sum + r.coveredPaise, 0);
-  const percent = totalPaise === 0 ? 0 : Math.floor((coveredTotal / totalPaise) * 100);
+  const percent = totalPaise === 0 ? 0 : Math.floor((coveredTotal * 100) / totalPaise);
   return { rows, totalPaise, sparePaise: remaining, percent };
 }

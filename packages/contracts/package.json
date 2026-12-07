@@ -12,5 +12,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
+  },
+  "dependencies": {
+    "@asset-manager/core": "*",
+    "zod": "^4.6.7"
   }
 }
