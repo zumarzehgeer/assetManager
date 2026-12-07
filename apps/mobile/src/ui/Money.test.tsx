@@ -59,6 +59,18 @@ describe('Money', () => {
     expect(screen.getByText(`${MINUS}₹450.50`)).toHaveStyle({ fontVariant: ['tabular-nums'] });
   });
 
+  it('marks an estimate with ≈, pencil colour and "about"', async () => {
+    await renderWithTheme(<Money paise={18400000} estimate />);
+    expect(screen.getByText('≈₹1,84,000')).toHaveStyle({ color: colors.light.pencil });
+    expect(screen.getByLabelText('about 184000 rupees')).toBeOnTheScreen();
+  });
+
+  it('sets paise smaller at display sizes but reads the full amount', async () => {
+    await renderWithTheme(<Money paise={12450050} variant="display" />);
+    expect(screen.getByText('.50')).toHaveStyle({ fontSize: 24 });
+    expect(screen.getByLabelText('124500 rupees 50 paise')).toBeOnTheScreen();
+  });
+
   it('uses the dark palette in dark mode', async () => {
     await renderWithTheme(<Money paise={45050} kind="expense" />, 'dark');
     expect(screen.getByText(`${MINUS}₹450.50`)).toHaveStyle({ color: colors.dark.negative });

@@ -24,7 +24,7 @@ export function ProgressBar({ progress, label, tone = 'accent', height = 8 }: Pr
       style={{
         height,
         borderRadius: radius.full,
-        backgroundColor: colors.border,
+        backgroundColor: colors.accentSoft,
         overflow: 'hidden',
       }}
     >

@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 
-import { MIN_TOUCH, useTheme, type ColorTokens } from '@/theme';
+import { ICON_STROKE, MIN_TOUCH, useTheme, type ColorTokens } from '@/theme';
 
 import { Text } from './Text';
 
@@ -52,11 +52,11 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         {
-          borderRadius: radius.input,
+          borderRadius: radius.control,
           paddingHorizontal: spacing.xl,
           backgroundColor: v.background === 'transparent' ? 'transparent' : colors[v.background],
           borderColor: v.border ? colors[v.border] : 'transparent',
-          opacity: isDisabled ? 0.5 : pressed ? 0.8 : 1,
+          opacity: isDisabled ? 0.5 : pressed ? 0.85 : 1,
           alignSelf: fullWidth ? 'stretch' : 'flex-start',
         },
       ]}
@@ -65,7 +65,7 @@ export function Button({
         <ActivityIndicator color={textColor} />
       ) : (
         <View style={[styles.content, { gap: spacing.sm }]}>
-          {Icon ? <Icon size={18} color={textColor} /> : null}
+          {Icon ? <Icon size={18} strokeWidth={ICON_STROKE} color={textColor} /> : null}
           <Text variant="label" style={{ color: textColor }}>
             {label}
           </Text>

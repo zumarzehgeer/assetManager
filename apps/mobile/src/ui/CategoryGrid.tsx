@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { ICON_STROKE, useTheme } from '@/theme';
 
 import { Text } from './Text';
 
@@ -51,7 +51,7 @@ export function CategoryGrid({ items, onSelect, columns = 4 }: CategoryGridProps
               justifyContent: 'center',
             }}
           >
-            <Icon size={22} color={colors.accent} />
+            <Icon size={22} strokeWidth={ICON_STROKE} color={colors.accent} />
           </View>
           <Text variant="caption" align="center" numberOfLines={2}>
             {label}

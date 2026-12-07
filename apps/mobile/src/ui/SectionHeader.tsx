@@ -24,9 +24,7 @@ export function SectionHeader({ title, trailing }: SectionHeaderProps) {
         paddingBottom: spacing.sm,
       }}
     >
-      <Text variant="label" color="textMuted">
-        {title.toUpperCase()}
-      </Text>
+      <Text variant="heading">{title}</Text>
       {trailing}
     </View>
   );

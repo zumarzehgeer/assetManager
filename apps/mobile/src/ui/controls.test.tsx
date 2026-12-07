@@ -2,6 +2,9 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import { renderWithTheme } from '@/test/render';
 
+import { ChevronLeft } from 'lucide-react-native';
+
+import { IconButton } from './IconButton';
 import { MonthSwitcher } from './MonthSwitcher';
 import { Switch } from './Switch';
 
@@ -40,5 +43,19 @@ describe('Switch', () => {
     await fireEvent.press(screen.getByText('App lock'));
 
     expect(onValueChange).toHaveBeenCalledWith(true);
+  });
+});
+
+describe('IconButton', () => {
+  it('tells screen readers when it is disabled, and ignores taps', async () => {
+    const onPress = jest.fn();
+    await renderWithTheme(
+      <IconButton icon={ChevronLeft} label="Back" onPress={onPress} disabled />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Back' });
+    expect(button).toBeDisabled();
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
   });
 });

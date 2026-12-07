@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, type PressableProps } from 'react-native';
 
-import { MIN_TOUCH, useTheme, type ColorTokens } from '@/theme';
+import { ICON_STROKE, MIN_TOUCH, useTheme, type ColorTokens } from '@/theme';
 
 export interface IconButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   icon: LucideIcon;
@@ -16,6 +16,7 @@ export function IconButton({
   label,
   color = 'text',
   size = 24,
+  disabled,
   ...rest
 }: IconButtonProps) {
   const { colors, radius } = useTheme();
@@ -24,6 +25,8 @@ export function IconButton({
       {...rest}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
       hitSlop={8}
       style={({ pressed }) => ({
         width: MIN_TOUCH,
@@ -31,10 +34,11 @@ export function IconButton({
         borderRadius: radius.full,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: pressed ? colors.border : 'transparent',
+        backgroundColor: pressed ? colors.accentSoft : 'transparent',
+        opacity: disabled ? 0.5 : 1,
       })}
     >
-      <Icon size={size} color={colors[color]} />
+      <Icon size={size} strokeWidth={ICON_STROKE} color={colors[color]} />
     </Pressable>
   );
 }

@@ -8,7 +8,7 @@ export default function HomeScreen() {
       <EmptyState
         icon={House}
         title="Your month at a glance"
-        message="Income, spending, net cash flow, freedom ratio and runway will show here."
+        message="How much of your essentials your assets pay for, what came in and went out, and how long your cash lasts."
       />
     </Screen>
   );

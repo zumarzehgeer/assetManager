@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
-/** True when the phone's "remove animations" setting is on (plan 9.2). */
-export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
+/**
+ * The phone's "remove animations" setting, or `null` while it is still being read.
+ * Use this when an animation would start on mount, so it never plays before the answer is known.
+ */
+export function useReduceMotionSetting(): boolean | null {
+  const [reduce, setReduce] = useState<boolean | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -18,4 +21,9 @@ export function useReduceMotion(): boolean {
   }, []);
 
   return reduce;
+}
+
+/** True when the phone's "remove animations" setting is on. False while it is being read. */
+export function useReduceMotion(): boolean {
+  return useReduceMotionSetting() ?? false;
 }

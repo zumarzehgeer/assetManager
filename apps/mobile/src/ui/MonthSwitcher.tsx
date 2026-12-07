@@ -25,13 +25,7 @@ export function MonthSwitcher({
       <Text variant="heading" align="center" style={{ flex: 1 }} accessibilityLiveRegion="polite">
         {label}
       </Text>
-      <IconButton
-        icon={ChevronRight}
-        label="Next month"
-        onPress={onNext}
-        disabled={nextDisabled}
-        color={nextDisabled ? 'border' : 'text'}
-      />
+      <IconButton icon={ChevronRight} label="Next month" onPress={onNext} disabled={nextDisabled} />
     </View>
   );
 }

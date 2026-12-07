@@ -39,9 +39,9 @@ export function TextField({ label, error, hint, onFocus, onBlur, ...rest }: Text
           {
             minHeight: MIN_TOUCH,
             paddingHorizontal: spacing.md,
-            borderRadius: radius.input,
+            borderRadius: radius.control,
             borderWidth: focused ? 2 : 1,
-            borderColor: error ? colors.negative : focused ? colors.accent : colors.border,
+            borderColor: error ? colors.negative : focused ? colors.accent : colors.borderStrong,
             backgroundColor: colors.surface,
             color: colors.text,
           },
