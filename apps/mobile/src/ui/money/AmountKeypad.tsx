@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ICON_STROKE, MIN_TOUCH, typography, useTheme } from '@/theme';
 
 import { applyKey, backspace, type KeypadKey } from './keypad';
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface AmountKeypadProps {
   /** The rupee text as typed, e.g. "450.5". Convert with parseRupeesToPaise from core. */

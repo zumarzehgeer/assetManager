@@ -3,8 +3,8 @@ import { View } from 'react-native';
 
 import { ICON_STROKE, useTheme } from '@/theme';
 
-import { Button } from './Button';
-import { Text } from './Text';
+import { Button } from '../controls/Button';
+import { Text } from '../primitives/Text';
 
 export interface EmptyStateProps {
   icon: LucideIcon;

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface SheetProps {
   visible: boolean;

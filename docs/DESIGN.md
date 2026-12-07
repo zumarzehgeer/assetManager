@@ -1,7 +1,7 @@
 # Design system
 
 How Asset Manager looks, reads and behaves. Code lives in `apps/mobile/src/theme` (tokens) and
-`apps/mobile/src/ui` (components). Open **More → Design system** in a development build to see
+`apps/mobile/src/ui` (components; see [ARCHITECTURE.md](ARCHITECTURE.md)). Open **More → Design system** in a development build to see
 every piece in both themes.
 
 ## 1. The brief
@@ -114,7 +114,7 @@ Everything around it stays quiet.
 
 **Rules**
 
-- Every text colour is at least 4.5:1 on `bg` and `surface` in both themes. Control boundaries and selected states are at least 3:1 (WCAG 1.4.11), which is why inputs use `borderStrong`, not `border`. `src/theme/contrast.test.ts` checks both; a failing pair fails CI.
+- Every text colour is at least 4.5:1 on `bg` and `surface` in both themes. Control boundaries and selected states are at least 3:1 (WCAG 1.4.11), which is why inputs use `borderStrong`, not `border`. `apps/mobile/src/theme/contrast.test.ts` checks both; a failing pair fails CI.
 - On `highlight`, use only `onHighlight` (dark ink in both themes). A real highlighter stays bright on dark paper, so the dark theme keeps it bright too.
 - Blue pen and red pen are for meaning only. Never use red for decoration or for an "alert" that isn't money going out; use the highlighter instead.
 - No gradients and no tinted shadows. Elevation is shown by a ruled border or a darker overlay.

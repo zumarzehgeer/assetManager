@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 
 import { ICON_STROKE, MIN_TOUCH, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface HighlightProps {
   /** What needs attention, e.g. "2 entries to confirm". */

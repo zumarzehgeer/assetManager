@@ -2,7 +2,7 @@ import { formatINR, spokenINR, type Paise } from '@asset-manager/core';
 
 import { typography, type ColorTokens, type TypeVariant } from '@/theme';
 
-import { Text, type TextProps } from './Text';
+import { Text, type TextProps } from '../primitives/Text';
 
 /**
  * - `income`: money in. "+₹450" in blue pen.

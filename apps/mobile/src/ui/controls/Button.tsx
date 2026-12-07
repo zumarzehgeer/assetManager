@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View, type PressableProps } f
 
 import { ICON_STROKE, MIN_TOUCH, useTheme, type ColorTokens } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 

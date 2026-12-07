@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface StatTileProps {
   label: string;

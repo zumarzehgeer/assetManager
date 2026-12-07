@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { useTheme, type ColorTokens } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export type BadgeTone = 'neutral' | 'positive' | 'negative' | 'warning' | 'info';
 

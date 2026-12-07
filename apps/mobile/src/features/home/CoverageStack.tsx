@@ -1,13 +1,17 @@
-import { formatINR, spokenINR, type Paise } from '@asset-manager/core';
+import {
+  allocateCoverage,
+  formatINR,
+  spokenINR,
+  type CoveredEssential,
+  type Essential,
+  type Paise,
+} from '@asset-manager/core';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 
 import { ICON_STROKE, useReduceMotionSetting, useTheme } from '@/theme';
-
-import { Button } from './Button';
-import { allocateCoverage, type CoveredEssential, type Essential } from './coverage';
-import { Text } from './Text';
+import { Button, Text } from '@/ui';
 
 export interface CoverageStackProps {
   essentials: Essential[];

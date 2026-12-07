@@ -1,21 +1,16 @@
-import { AnekLatin_400Regular } from '@expo-google-fonts/anek-latin/400Regular';
-import { AnekLatin_500Medium } from '@expo-google-fonts/anek-latin/500Medium';
-import { AnekLatin_600SemiBold } from '@expo-google-fonts/anek-latin/600SemiBold';
 import { useFonts } from 'expo-font';
 import {
-  DarkTheme,
-  DefaultTheme,
   Stack,
   ThemeProvider as NavigationThemeProvider,
   type ErrorBoundaryProps,
-  type Theme as NavigationTheme,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { fontFamily, ThemeProvider, useTheme } from '@/theme';
+import { fontAssets, headerOptions, navigationTheme } from '@/shell';
+import { ThemeProvider, useTheme } from '@/theme';
 import { ErrorScreen, ToastProvider } from '@/ui';
 
 void SplashScreen.preventAutoHideAsync();
@@ -31,35 +26,14 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 
 function RootNavigator() {
   const { scheme, colors } = useTheme();
-
-  const navigationTheme = useMemo<NavigationTheme>(() => {
-    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
-    return {
-      ...base,
-      colors: {
-        ...base.colors,
-        primary: colors.accent,
-        background: colors.bg,
-        card: colors.surface,
-        text: colors.text,
-        border: colors.border,
-        notification: colors.negative,
-      },
-    };
-  }, [scheme, colors]);
+  const navTheme = useMemo(() => navigationTheme(scheme, colors), [scheme, colors]);
 
   return (
-    <NavigationThemeProvider value={navigationTheme}>
+    <NavigationThemeProvider value={navTheme}>
       <ToastProvider>
         <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
         <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.bg },
-            headerShadowVisible: false,
-            headerTintColor: colors.text,
-            headerTitleStyle: { fontFamily: fontFamily.semibold },
-            contentStyle: { backgroundColor: colors.bg },
-          }}
+          screenOptions={{ ...headerOptions(colors), contentStyle: { backgroundColor: colors.bg } }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
@@ -71,11 +45,7 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
-    AnekLatin_400Regular,
-    AnekLatin_500Medium,
-    AnekLatin_600SemiBold,
-  });
+  const [fontsLoaded, fontError] = useFonts(fontAssets);
 
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();

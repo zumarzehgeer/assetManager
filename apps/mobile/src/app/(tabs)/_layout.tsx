@@ -2,6 +2,7 @@ import { Tabs } from 'expo-router';
 import { Ellipsis, House, List, Wallet, type LucideIcon } from 'lucide-react-native';
 import { View, type ColorValue } from 'react-native';
 
+import { headerOptions } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
 
 /**
@@ -51,10 +52,7 @@ export default function TabLayout() {
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
         tabBarLabelStyle: { fontFamily: fontFamily.medium, fontSize: 12 },
-        headerStyle: { backgroundColor: colors.bg },
-        headerShadowVisible: false,
-        headerTintColor: colors.text,
-        headerTitleStyle: { fontFamily: fontFamily.semibold },
+        ...headerOptions(colors),
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >

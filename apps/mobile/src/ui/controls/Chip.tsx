@@ -3,7 +3,7 @@ import { Pressable } from 'react-native';
 
 import { ICON_STROKE, useTheme } from '@/theme';
 
-import { Text } from './Text';
+import { Text } from '../primitives/Text';
 
 export interface ChipProps {
   label: string;
