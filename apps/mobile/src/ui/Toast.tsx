@@ -1,0 +1,136 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/theme';
+
+import { Text } from './Text';
+
+export interface ToastOptions {
+  message: string;
+  /** For example "Undo". */
+  actionLabel?: string;
+  onAction?: () => void;
+  durationMs?: number;
+}
+
+interface ToastState extends ToastOptions {
+  id: number;
+}
+
+interface ToastApi {
+  show: (options: ToastOptions) => void;
+  hide: () => void;
+}
+
+const ToastContext = createContext<ToastApi | null>(null);
+
+/** Space kept free at the bottom so toasts sit above the tab bar. */
+const TAB_BAR_CLEARANCE = 72;
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const { colors, radius, spacing, motion } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [toast, setToast] = useState<ToastState | null>(null);
+  // Created once and kept for the provider's lifetime.
+  const [opacity] = useState(() => new Animated.Value(0));
+  const nextId = useRef(1);
+
+  const hide = useCallback(() => {
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: motion.fast,
+      useNativeDriver: true,
+    }).start(() => setToast(null));
+  }, [opacity, motion.fast]);
+
+  const show = useCallback((options: ToastOptions) => {
+    setToast({ ...options, id: nextId.current++ });
+    AccessibilityInfo.announceForAccessibility(options.message);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    Animated.timing(opacity, {
+      toValue: 1,
+      duration: motion.normal,
+      useNativeDriver: true,
+    }).start();
+    const timer = setTimeout(hide, toast.durationMs ?? 4000);
+    return () => clearTimeout(timer);
+  }, [toast, opacity, hide, motion.normal]);
+
+  const api = useMemo(() => ({ show, hide }), [show, hide]);
+
+  return (
+    <ToastContext.Provider value={api}>
+      {children}
+      {toast ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={[
+            styles.container,
+            { bottom: insets.bottom + TAB_BAR_CLEARANCE, opacity, paddingHorizontal: spacing.lg },
+          ]}
+        >
+          <View
+            accessibilityRole="alert"
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: spacing.md,
+              paddingLeft: spacing.lg,
+              paddingRight: spacing.sm,
+              minHeight: 52,
+              borderRadius: radius.card,
+              backgroundColor: colors.text,
+            }}
+          >
+            <Text style={{ flex: 1, color: colors.bg }} numberOfLines={2}>
+              {toast.message}
+            </Text>
+            {toast.actionLabel && toast.onAction ? (
+              <Pressable
+                onPress={() => {
+                  toast.onAction?.();
+                  hide();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={toast.actionLabel}
+                hitSlop={8}
+                style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md }}
+              >
+                <Text variant="label" style={{ color: colors.accentSoft }}>
+                  {toast.actionLabel}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </Animated.View>
+      ) : null}
+    </ToastContext.Provider>
+  );
+}
+
+export function useToast(): ToastApi {
+  const api = useContext(ToastContext);
+  if (!api) throw new Error('useToast must be used inside <ToastProvider>');
+  return api;
+}
+
+const styles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+});

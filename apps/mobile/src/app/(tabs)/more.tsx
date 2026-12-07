@@ -1,0 +1,44 @@
+import { router } from 'expo-router';
+import {
+  CalendarClock,
+  Gauge,
+  Landmark,
+  Palette,
+  Settings,
+  ShieldCheck,
+  Tags,
+} from 'lucide-react-native';
+
+import { Card, ListRow, Screen, SectionHeader } from '@/ui';
+
+const COMING_SOON = 'Coming soon';
+
+export default function MoreScreen() {
+  return (
+    <Screen>
+      <Card flush>
+        <ListRow icon={ShieldCheck} title="Essentials" subtitle={COMING_SOON} divider />
+        <ListRow icon={Landmark} title="Liabilities" subtitle={COMING_SOON} divider />
+        <ListRow icon={Gauge} title="Runway" subtitle={COMING_SOON} divider />
+        <ListRow icon={CalendarClock} title="Recurring" subtitle={COMING_SOON} divider />
+        <ListRow icon={Tags} title="Categories" subtitle={COMING_SOON} divider />
+        <ListRow icon={Settings} title="Settings" subtitle={COMING_SOON} />
+      </Card>
+
+      {__DEV__ ? (
+        <>
+          <SectionHeader title="Developer" />
+          <Card flush>
+            <ListRow
+              icon={Palette}
+              title="Design system"
+              subtitle="Every component in both themes"
+              onPress={() => router.push('/design-system')}
+              chevron
+            />
+          </Card>
+        </>
+      ) : null}
+    </Screen>
+  );
+}

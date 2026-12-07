@@ -28,11 +28,13 @@ Money is stored as whole paise (integers), never as decimals.
 
 ```
 apps/
-  mobile/        Expo app (coming soon)
+  mobile/        Expo (React Native) app; screens live in src/app, UI kit in src/ui
   api/           Fastify API (coming soon)
 packages/
   core/          pure money calculations, fully unit-tested
   contracts/     Zod schemas shared by the app and the API
+docs/
+  wireframes/    low-fidelity layouts for every screen
 ```
 
 ## Getting started
@@ -44,6 +46,20 @@ npm install
 npm run check      # lint, formatting, type-check and tests
 npm run db:up      # local Postgres in Docker (test data only)
 ```
+
+### Running the app on your phone
+
+1. Install **Expo Go** from the Play Store.
+2. Start the dev server:
+
+   ```bash
+   cd apps/mobile
+   npx expo start
+   ```
+
+3. Scan the QR code with Expo Go (your phone and computer must be on the same Wi-Fi).
+
+In development builds, **More → Design system** shows every UI component in light and dark themes.
 
 ## Scripts
 
