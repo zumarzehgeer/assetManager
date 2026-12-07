@@ -42,6 +42,27 @@ test/                     test helpers (renderWithTheme)
 Coming in later phases, following the plan: `db/` (Drizzle schema, migrations, queries, Phase 3),
 `sync/` (Phase 6) and `lib/` (small app-only helpers, when one is first needed).
 
+## Inside the packages
+
+```
+core/src/
+  money.ts        paise: formatting, parsing, spoken labels
+  dates.ts        calendar dates and months as strings; "today" is always passed in
+  model.ts        the fields the calculations need from each record
+  cashflow.ts     income, outgo, asset net
+  essentials.ts   essential monthly cost, freedom ratio, which months count
+  coverage.ts     asset income poured into essentials
+  liabilities.ts  loan balances and monthly outgo
+  runway.ts       how long the cash lasts
+  assets.ts       yield, payback, ranking
+contracts/src/
+  entities.ts     Zod schemas for every synced record
+  sync.ts         push, pull, errors and config messages
+```
+
+`contracts` depends on `core`, never the other way round. `core` has 100% test coverage, and CI
+fails if it drops.
+
 ## Layers
 
 Imports only point down. A layer may use anything below it, never anything above.

@@ -127,3 +127,9 @@ describe('isValidEntryAmount', () => {
     expect(isValidEntryAmount(MAX_ENTRY_PAISE + 1)).toBe(false);
   });
 });
+
+describe('parseRupeesToPaise limits', () => {
+  it('rejects a number too large to hold exactly', () => {
+    expect(parseRupeesToPaise('999999999999999999')).toBeNull();
+  });
+});

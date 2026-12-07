@@ -116,7 +116,7 @@ export function CoverageStack({
 function CoverageRow({ row, progress }: { row: CoveredEssential; progress: Animated.Value }) {
   const { colors, spacing, radius } = useTheme();
   const paidFor = row.share >= 1;
-  const percent = Math.floor(row.share * 100);
+  const percent = Math.floor((row.coveredPaise * 100) / row.paise);
   const status = paidFor ? 'paid for' : percent > 0 ? `${percent}% paid for` : 'not covered yet';
 
   return (

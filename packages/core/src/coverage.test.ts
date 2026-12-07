@@ -20,6 +20,19 @@ describe('allocateCoverage', () => {
     ]);
   });
 
+  it('orders equal bills by name, so the order never jumps around', () => {
+    const equal = [
+      { id: 'b', label: 'Water', paise: 100 },
+      { id: 'a', label: 'Gas', paise: 100 },
+    ];
+    expect(allocateCoverage(equal, 100).rows.map((r) => r.label)).toEqual(['Gas', 'Water']);
+  });
+
+  it.each([29, 57, 58])('shows exactly %i percent covered', (percent) => {
+    const bill = [{ id: 'rent', label: 'Rent', paise: 10_000 }];
+    expect(allocateCoverage(bill, percent * 100).percent).toBe(percent);
+  });
+
   it('reports the share of each bill covered', () => {
     const { rows } = allocateCoverage(ESSENTIALS, 1_500_000);
     expect(rows[0]?.share).toBe(1);
