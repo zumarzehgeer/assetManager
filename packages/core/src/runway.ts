@@ -40,12 +40,18 @@ export type Runway =
       /** The snapshot plus everything logged since. */
       cashPaise: Paise;
       snapshotDate: DateString;
+      /** The balance you typed in that day. */
+      snapshotPaise: Paise;
+      /** Money in minus money out since then. */
+      sinceSnapshotPaise: Paise;
       /** The snapshot is old enough to ask for a fresh one. */
       isStale: boolean;
       /** On essentials only: the main figure. */
       essential: RunwayFigure | { status: 'no-essentials' };
       /** At your usual spending; null with no complete month of history. */
       full: RunwayFigure | null;
+      /** What essentials and loans take from cash each month, after reliable income. */
+      essentialBurnPaise: Paise;
       essentialCostPaise: Paise;
       liabilityOutgoPaise: Paise;
       reliableIncomePaise: Paise;
@@ -93,9 +99,10 @@ export function runway(input: RunwayInput): Runway {
   if (!snapshot) return { status: 'no-snapshot' };
 
   const month = monthOf(today);
-  const cashPaise =
-    snapshot.amountPaise +
-    sum(entries.filter((e) => isCounted(e) && isAfter(e, snapshot)).map(signedPaise));
+  const sinceSnapshotPaise = sum(
+    entries.filter((e) => isCounted(e) && isAfter(e, snapshot)).map(signedPaise),
+  );
+  const cashPaise = snapshot.amountPaise + sinceSnapshotPaise;
 
   const essentialCostPaise = essentialCost({
     // Runway looks forward, so nothing archived is still a bill.
@@ -124,6 +131,8 @@ export function runway(input: RunwayInput): Runway {
     status: 'ok',
     cashPaise,
     snapshotDate: snapshot.date,
+    snapshotPaise: snapshot.amountPaise,
+    sinceSnapshotPaise,
     isStale: daysBetween(snapshot.date, today) > STALE_AFTER_DAYS,
     // Without essentials the burn would be close to nothing and look endlessly safe.
     essential:
@@ -134,6 +143,7 @@ export function runway(input: RunwayInput): Runway {
       averageOutgoPaise === null
         ? null
         : figure(cashPaise, averageOutgoPaise - reliableIncomePaise, today),
+    essentialBurnPaise: Math.max(0, essentialBurnPaise),
     essentialCostPaise,
     liabilityOutgoPaise,
     reliableIncomePaise,

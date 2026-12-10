@@ -5,7 +5,16 @@
 import { ASSET_PURCHASES_CATEGORY_ID, type DateString, type Month } from '@asset-manager/core';
 import { and, asc, desc, eq, gte, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 
-import { assets, cashSnapshots, categories, entries, liabilities, recurringRules } from './schema';
+import {
+  assets,
+  cashSnapshots,
+  categories,
+  entries,
+  liabilities,
+  recurringRules,
+  settings,
+} from './schema';
+import type { SettingKey } from './settings';
 import type { Db } from './types';
 
 /** Includes archived ones, which past entries still point at. */
@@ -36,6 +45,9 @@ export const cashSnapshotsQuery = (db: Db) =>
     .from(cashSnapshots)
     .where(isNull(cashSnapshots.deletedAt))
     .orderBy(desc(cashSnapshots.date), desc(cashSnapshots.createdAt));
+
+export const settingQuery = (db: Db, key: SettingKey) =>
+  db.select().from(settings).where(eq(settings.key, key));
 
 /** One entry, unless it has been deleted. */
 export const entryQuery = (db: Db, id: string) =>

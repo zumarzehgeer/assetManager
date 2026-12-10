@@ -2,7 +2,6 @@ import {
   describeEntry,
   filterEntries,
   groupByDay,
-  keypadText,
   linksFor,
   NO_FILTER,
   recentFirst,
@@ -136,13 +135,5 @@ describe('groupByDay', () => {
       ['2026-12-10', 1_500, 3],
       ['2026-12-09', -300, 1],
     ]);
-  });
-});
-
-describe('keypadText', () => {
-  it('writes paise the way the keypad would', () => {
-    expect(keypadText(45_000)).toBe('450');
-    expect(keypadText(45_050)).toBe('450.50');
-    expect(keypadText(5)).toBe('0.05');
   });
 });

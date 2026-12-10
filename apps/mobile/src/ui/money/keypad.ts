@@ -2,6 +2,7 @@
  * Input rules for the amount keypad, kept apart from the UI so they're easy to test.
  * The value is the rupee text as typed, e.g. "" → "4" → "45" → "45." → "45.5".
  */
+import type { Paise } from '@asset-manager/core';
 
 export type KeypadKey = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '00' | '.';
 
@@ -36,4 +37,11 @@ export function applyKey(value: string, key: KeypadKey): string {
 
 export function backspace(value: string): string {
   return value.slice(0, -1);
+}
+
+/** Paise as the keypad would have it typed: 45050 → "450.50", 45000 → "450". */
+export function keypadText(paise: Paise): string {
+  const rest = paise % 100;
+  const rupees = String((paise - rest) / 100);
+  return rest === 0 ? rupees : `${rupees}.${String(rest).padStart(2, '0')}`;
 }

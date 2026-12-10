@@ -1,9 +1,10 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import { Ellipsis, House, List, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ONBOARDING_DONE, useSetting } from '@/db';
 import { QuickAddSheet } from '@/features/entries';
 import { headerOptions } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
@@ -53,6 +54,10 @@ export default function TabLayout() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
+  const onboarded = useSetting(ONBOARDING_DONE);
+
+  if (onboarded === undefined) return null;
+  if (onboarded === null) return <Redirect href="/onboarding" />;
 
   return (
     <View style={{ flex: 1 }}>

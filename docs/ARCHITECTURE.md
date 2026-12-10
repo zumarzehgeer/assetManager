@@ -25,13 +25,17 @@ app/                      routes only (expo-router). Each file is a thin wrapper
   (tabs)/                 Home, Entries, Assets, More
   _layout.tsx             fonts, theme, navigation, toasts, error boundary
 features/                 one folder per feature: its screens, components and hooks
-  home/                   CoverageStack (the home screen's answer)
+  home/                   Home: the coverage stack, the month's totals and the runway line
+  runway/                 how long your cash lasts, and entering your balance
+  essentials/             the costs you can't cut and their budgets
+  onboarding/             first run: essentials and a starting balance
   entries/                Quick add, the entries list, editing one; model.ts holds the logic
   categories/             the categories screen and the icons you can pick
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
   migrations/             written by drizzle-kit; never edit by hand
   writes.ts               the only way synced rows change: checked, stamped, marked dirty
+  settings.ts             choices kept on this phone only, never synced
   queries.ts, hooks.ts    reads, and live data for screens
   seed.ts                 the starting categories, with fixed IDs
 dev/                      development-only screens: Design system, Home preview, Database check

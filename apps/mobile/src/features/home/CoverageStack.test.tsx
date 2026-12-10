@@ -48,4 +48,31 @@ describe('CoverageStack', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Choose essentials' }));
     expect(onSetUpEssentials).toHaveBeenCalled();
   });
+
+  it('shows a negative figure when assets cost more than they earned', async () => {
+    await renderWithTheme(<CoverageStack essentials={ESSENTIALS} assetIncomePaise={-190_000} />);
+    expect(screen.getByText('−10%')).toBeOnTheScreen();
+    expect(screen.getByText('Your assets cost ₹1,900 more than they earned.')).toBeOnTheScreen();
+  });
+
+  it('asks for amounts when essentials are chosen but cost nothing yet', async () => {
+    const onSetUpEssentials = jest.fn();
+    await renderWithTheme(
+      <CoverageStack
+        essentials={[{ id: 'rent', label: 'Rent', paise: 0 }]}
+        assetIncomePaise={0}
+        onSetUpEssentials={onSetUpEssentials}
+      />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Add amounts' }));
+    expect(onSetUpEssentials).toHaveBeenCalled();
+  });
+
+  it('reads out the figure it is compared with', async () => {
+    await renderWithTheme(
+      <CoverageStack essentials={ESSENTIALS} assetIncomePaise={0} comparison="Last month: 38%" />,
+    );
+    expect(screen.getByText('Last month: 38%')).toBeOnTheScreen();
+    expect(screen.getByLabelText(/Last month: 38%/)).toBeOnTheScreen();
+  });
 });

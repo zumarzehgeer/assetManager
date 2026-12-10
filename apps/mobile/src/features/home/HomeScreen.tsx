@@ -1,0 +1,163 @@
+/** "Are my assets paying for my life yet?", then the month's money and the runway. */
+import {
+  addMonths,
+  formatDay,
+  formatINR,
+  formatMonth,
+  formatPercent,
+  monthOf,
+  type DateString,
+  type Month,
+  type Runway,
+} from '@asset-manager/core';
+import { RefreshCw, Wallet } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { useCategories, useEntriesSince, useFirstHistoryDate } from '@/db';
+import { describeRunway, useRunway } from '@/features/runway';
+import { useToday } from '@/lib';
+import { useTheme } from '@/theme';
+import { Card, Highlight, LedgerRow, Money, MonthSwitcher, Screen, Text } from '@/ui';
+
+import { CoverageStack } from './CoverageStack';
+import { homeEntriesFrom, homeNumbers } from './model';
+
+export interface HomeScreenProps {
+  onSetUpEssentials: () => void;
+  onOpenRunway: () => void;
+}
+
+export function HomeScreen({ onSetUpEssentials, onOpenRunway }: HomeScreenProps) {
+  const { spacing } = useTheme();
+  const today = useToday();
+  const current = monthOf(today);
+  // `null` follows the calendar, so Home moves on when a new month starts.
+  const [picked, setPicked] = useState<Month | null>(null);
+  const month = picked ?? current;
+  const isCurrent = month === current;
+  const goTo = (next: Month) => setPicked(next >= current ? null : next);
+
+  const categories = useCategories();
+  const firstHistoryDate = useFirstHistoryDate();
+  const entries = useEntriesSince(homeEntriesFrom(month));
+  const runway = useRunway(today);
+
+  const numbers = useMemo(
+    () =>
+      categories && entries && firstHistoryDate !== undefined
+        ? homeNumbers({ categories, entries, month, today, firstHistoryDate })
+        : undefined,
+    [categories, entries, month, today, firstHistoryDate],
+  );
+
+  return (
+    <Screen contentContainerStyle={{ gap: spacing.xxl }}>
+      <MonthSwitcher
+        label={formatMonth(month)}
+        onPrevious={() => goTo(addMonths(month, -1))}
+        onNext={() => goTo(addMonths(month, 1))}
+        nextDisabled={isCurrent}
+      />
+
+      {numbers ? (
+        <>
+          <CoverageStack
+            key={month}
+            essentials={numbers.essentials}
+            assetIncomePaise={numbers.assetNetPaise}
+            periodLabel={isCurrent ? 'so far this month' : `in ${formatMonth(month)}`}
+            comparison={
+              numbers.lastMonthPercent === null
+                ? undefined
+                : `Last month: ${formatPercent(numbers.lastMonthPercent)}`
+            }
+            onSetUpEssentials={onSetUpEssentials}
+          />
+          <Card flush>
+            <LedgerRow
+              label="Money in"
+              value={<Money paise={numbers.totals.incomePaise} kind="income" />}
+              ruled
+            />
+            <LedgerRow
+              label="Money out"
+              value={<Money paise={numbers.totals.outgoPaise} kind="expense" />}
+              ruled
+            />
+            <LedgerRow
+              label="Left over"
+              value={<Money paise={numbers.totals.netPaise} kind="net" variant="heading" />}
+              total
+            />
+          </Card>
+        </>
+      ) : null}
+
+      {/* Runway is always as of today, so it has no place on a past month. */}
+      {isCurrent && runway ? (
+        <RunwaySummary runway={runway} today={today} onPress={onOpenRunway} />
+      ) : null}
+    </Screen>
+  );
+}
+
+function RunwaySummary({
+  runway,
+  today,
+  onPress,
+}: {
+  runway: Runway;
+  today: DateString;
+  onPress: () => void;
+}) {
+  const { colors, spacing } = useTheme();
+
+  if (runway.status === 'no-snapshot') {
+    return (
+      <Highlight
+        icon={Wallet}
+        label="Enter your cash and bank balance"
+        detail="To see how long your money lasts"
+        onPress={onPress}
+      />
+    );
+  }
+
+  const answer = describeRunway(runway.essential, 'on essentials alone');
+  const detail =
+    runway.essential.status === 'lasts'
+      ? `${answer.detail}, from ${formatINR(runway.cashPaise)} in cash and bank`
+      : answer.detail;
+
+  return (
+    <View style={{ gap: spacing.md }}>
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${answer.lead}: ${answer.value}. ${detail}`}
+        style={({ pressed }) => ({
+          gap: spacing.sm,
+          backgroundColor: pressed ? colors.accentSoft : 'transparent',
+        })}
+      >
+        <Text color="textMuted">{answer.lead}</Text>
+        {/* A projection, so it is written in pencil. */}
+        <Text variant="title" color="pencil">
+          {answer.value}
+        </Text>
+        <Text variant="caption" color="textMuted">
+          {detail}
+        </Text>
+      </Pressable>
+      {runway.isStale || runway.essential.status === 'out-of-cash' ? (
+        <Highlight
+          icon={RefreshCw}
+          label="Update your balance"
+          detail={`You last entered it on ${formatDay(runway.snapshotDate, today)}`}
+          onPress={onPress}
+        />
+      ) : null}
+    </View>
+  );
+}

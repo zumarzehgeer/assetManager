@@ -1,4 +1,4 @@
-import { applyKey, backspace, type KeypadKey } from './keypad';
+import { applyKey, backspace, keypadText, type KeypadKey } from './keypad';
 
 /** Presses keys in order, starting from an empty amount. */
 function type(...keys: KeypadKey[]): string {
@@ -57,5 +57,14 @@ describe('backspace', () => {
     expect(backspace('45.')).toBe('45');
     expect(backspace('4')).toBe('');
     expect(backspace('')).toBe('');
+  });
+});
+
+describe('keypadText', () => {
+  it('writes an amount the way it would be typed', () => {
+    expect(keypadText(45_000)).toBe('450');
+    expect(keypadText(45_050)).toBe('450.50');
+    expect(keypadText(5)).toBe('0.05');
+    expect(keypadText(0)).toBe('0');
   });
 });

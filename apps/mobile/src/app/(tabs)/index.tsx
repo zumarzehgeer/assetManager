@@ -1,15 +1,12 @@
-import { House } from 'lucide-react-native';
+import { router } from 'expo-router';
 
-import { EmptyState, Screen } from '@/ui';
+import { HomeScreen } from '@/features/home';
 
-export default function HomeScreen() {
+export default function HomeRoute() {
   return (
-    <Screen>
-      <EmptyState
-        icon={House}
-        title="Your month at a glance"
-        message="How much of your essentials your assets pay for, what came in and went out, and how long your cash lasts."
-      />
-    </Screen>
+    <HomeScreen
+      onSetUpEssentials={() => router.push('/essentials')}
+      onOpenRunway={() => router.push('/runway')}
+    />
   );
 }

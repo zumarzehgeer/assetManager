@@ -9,6 +9,7 @@ import {
   AmountKeypad,
   Button,
   DateField,
+  keypadText,
   EmptyState,
   SAVE_FAILED,
   Screen,
@@ -19,7 +20,7 @@ import {
   useToast,
 } from '@/ui';
 
-import { keypadText, KINDS, linkedId, linksFor, targetsFor } from './model';
+import { KINDS, linkedId, linksFor, targetsFor } from './model';
 import type { ListedEntry, Lookup } from './model';
 import { TargetPicker } from './TargetPicker';
 import { useDeleteEntry } from './useDeleteEntry';
