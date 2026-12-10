@@ -1,8 +1,17 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Animated, Modal, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useReduceMotion, useTheme } from '@/theme';
+import { MIN_TOUCH, useReduceMotion, useTheme } from '@/theme';
 
 import { Text } from '../primitives/Text';
 
@@ -57,7 +66,11 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
       statusBarTranslucent
       navigationBarTranslucent
     >
-      <View style={[styles.backdrop, { backgroundColor: colors.overlay }]}>
+      {/* Lifts the sheet above the keyboard when a text field has focus. */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        style={[styles.backdrop, { backgroundColor: colors.overlay }]}
+      >
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -73,11 +86,15 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
             borderTopRightRadius: radius.sheet,
             paddingHorizontal: spacing.lg,
             paddingBottom: insets.bottom + spacing.lg,
-            gap: spacing.lg,
+            gap: spacing.sm,
             transform: [{ translateY: dragY }],
           }}
         >
-          <View {...panResponder.panHandlers} style={{ paddingTop: spacing.sm, gap: spacing.md }}>
+          <View
+            {...panResponder.panHandlers}
+            // Tall enough to catch with a thumb, even without a title.
+            style={{ minHeight: MIN_TOUCH, paddingTop: spacing.sm, gap: spacing.md }}
+          >
             <View
               style={[
                 styles.handle,
@@ -90,9 +107,15 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
               </Text>
             ) : null}
           </View>
-          {children}
+          <ScrollView
+            style={styles.body}
+            contentContainerStyle={{ gap: spacing.lg }}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -101,6 +124,9 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
     justifyContent: 'flex-end',
+  },
+  body: {
+    flexGrow: 0,
   },
   handle: {
     alignSelf: 'center',

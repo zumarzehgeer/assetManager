@@ -18,6 +18,8 @@ export interface ListRowProps {
   /** Draw a divider under the row. */
   divider?: boolean;
   accessibilityLabel?: string;
+  /** Offered to screen readers as a "Delete" action, matching a swipe. */
+  onDelete?: () => void;
 }
 
 export function ListRow({
@@ -29,6 +31,7 @@ export function ListRow({
   chevron = false,
   divider = false,
   accessibilityLabel,
+  onDelete,
 }: ListRowProps) {
   const { colors, spacing, radius } = useTheme();
 
@@ -38,6 +41,10 @@ export function ListRow({
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityLabel={accessibilityLabel}
+      accessibilityActions={onDelete ? [{ name: 'delete', label: 'Delete' }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'delete') onDelete?.();
+      }}
       style={({ pressed }) => ({
         minHeight: MIN_TOUCH + 8,
         flexDirection: 'row',

@@ -185,6 +185,8 @@ Screen side margin is `lg` (16). Space between sections is `xxl` (32).
 | `AmountKeypad`                          | Keys on a slip, display at `display` size, paise muted                                                                                                                                          |
 | `CategoryGrid`, `Chip`, `MonthSwitcher` | Selection uses blue pen on `accentSoft` with a blue outline                                                                                                                                     |
 | `SegmentedControl`                      | The selected segment is filled with blue pen (`onAccent` text): a choice like Expense or Income must be unmistakable                                                                            |
+| `DateField`                             | "Today" and "Yesterday" in one tap, any earlier day from a calendar. Future days can't be picked                                                                                                |
+| `SwipeRow`                              | Swipe left on a row to delete it, always followed by Undo. The row offers the same as a screen reader action                                                                                    |
 | `ProgressBar`                           | Thin, `full` radius, blue pen on `accentSoft`                                                                                                                                                   |
 | `Sheet`                                 | Drag the handle down, tap outside or press Back to close. At most 92% of the screen high                                                                                                        |
 | `ConfirmDialog`, `Toast`                | Toast is ink-on-paper inverted, with an Undo action in the soft accent. It sits above the + button, never on it                                                                                 |
@@ -300,8 +302,7 @@ Sources: [Android developer story: Futubull](https://developer.android.com/stori
 
 ## 16. Known gaps
 
-- **Keyboard in sheets.** The note field in Quick add will need the sheet to move above the keyboard. Decide in Phase 4a, testing on a real phone (Android edge-to-edge changes how this works).
+- **Keyboard.** Sheets and screens move above it (`KeyboardAvoidingView`). Not yet checked on a real phone, where Android edge-to-edge could change the result.
 - **Android ripple.** Pressed states use colour and opacity, not the native ripple, because the ripple ignores rounded corners without extra wrapping. Revisit if presses feel flat on the phone.
 - **Font scaling at 200%.** Checked by reasoning, not on a device. Test with the phone's largest font size before launch.
 - **Toast position off the tabs.** Toasts always leave room for the tab bar and the + button, so on screens without them (Settings, forms) they sit a little high. Make the offset follow the screen if it looks odd.
-- **Long sheets.** Sheets stop at 92% of the screen but their content does not scroll yet. Add scrolling when a form first needs it (Phase 4a).

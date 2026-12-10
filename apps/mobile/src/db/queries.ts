@@ -37,6 +37,13 @@ export const cashSnapshotsQuery = (db: Db) =>
     .where(isNull(cashSnapshots.deletedAt))
     .orderBy(desc(cashSnapshots.date), desc(cashSnapshots.createdAt));
 
+/** One entry, unless it has been deleted. */
+export const entryQuery = (db: Db, id: string) =>
+  db
+    .select()
+    .from(entries)
+    .where(and(eq(entries.id, id), isNull(entries.deletedAt)));
+
 const newestFirst = [desc(entries.date), desc(entries.createdAt)];
 
 export const entriesSinceQuery = (db: Db, from: DateString) =>

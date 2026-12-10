@@ -16,10 +16,12 @@ export interface CategoryGridProps {
   items: CategoryGridItem[];
   /** In Quick add, tapping a category saves the entry (plan section 10). */
   onSelect: (id: string) => void;
+  /** Shows one as chosen, when tapping selects rather than saves. */
+  selectedId?: string | null;
   columns?: number;
 }
 
-export function CategoryGrid({ items, onSelect, columns = 4 }: CategoryGridProps) {
+export function CategoryGrid({ items, onSelect, selectedId, columns = 4 }: CategoryGridProps) {
   const { colors, spacing, radius } = useTheme();
 
   return (
@@ -30,6 +32,7 @@ export function CategoryGrid({ items, onSelect, columns = 4 }: CategoryGridProps
           onPress={() => onSelect(id)}
           accessibilityRole="button"
           accessibilityLabel={label}
+          accessibilityState={{ selected: id === selectedId }}
           style={({ pressed }) => ({
             width: `${100 / columns - 3}%`,
             minHeight: 76,
@@ -38,7 +41,9 @@ export function CategoryGrid({ items, onSelect, columns = 4 }: CategoryGridProps
             gap: spacing.xs,
             padding: spacing.sm,
             borderRadius: radius.card,
-            backgroundColor: pressed ? colors.accentSoft : 'transparent',
+            borderWidth: 1,
+            borderColor: id === selectedId ? colors.accent : 'transparent',
+            backgroundColor: pressed || id === selectedId ? colors.accentSoft : 'transparent',
           })}
         >
           <View

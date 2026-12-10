@@ -1,0 +1,292 @@
+import { addDays, localDate } from '@asset-manager/core';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+
+import { renderWithTheme } from '@/test/render';
+import { ThemeProvider } from '@/theme';
+import { ToastProvider } from '@/ui';
+
+import { EntriesScreen } from './EntriesScreen';
+import { EntryEditScreen } from './EntryEditScreen';
+import { QuickAddForm } from './QuickAddSheet';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
+const mockWrites = {
+  create: jest.fn(async () => 'new-id'),
+  update: jest.fn(async () => {}),
+  remove: jest.fn(async () => {}),
+  restore: jest.fn(async () => {}),
+};
+let mockEntries: object[] = [];
+
+jest.mock('@/db', () => {
+  const category = (id: string, name: string) => ({
+    id,
+    name,
+    kind: 'expense',
+    icon: 'house',
+    archived: false,
+    sortOrder: 0,
+  });
+  const categories = [category('rent', 'Rent'), category('food', 'Groceries')];
+  const none: never[] = [];
+  return {
+    getWrites: () => mockWrites,
+    useCategories: () => categories,
+    useAssets: () => none,
+    useLiabilities: () => none,
+    useEntries: () => mockEntries,
+    useEntriesSince: () => mockEntries,
+    useEntry: (id: string) => mockEntries.find((e) => (e as { id: string }).id === id) ?? null,
+  };
+});
+
+const today = localDate(new Date());
+const entry = (over: object = {}) => ({
+  id: 'e1',
+  kind: 'expense',
+  amountPaise: 45_050,
+  date: today,
+  status: 'confirmed',
+  categoryId: 'food',
+  assetId: null,
+  liabilityId: null,
+  note: 'Milk',
+  createdAt: `${today}T10:00:00.000Z`,
+  deletedAt: null,
+  ...over,
+});
+
+const show = (ui: React.ReactElement) => renderWithTheme(<ToastProvider>{ui}</ToastProvider>);
+const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+async function type(keys: string[]) {
+  for (const key of keys) await press(key);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockEntries = [];
+});
+
+const never = () => new Promise<never>(() => {});
+const fail = () => Promise.reject(new Error('disk full'));
+
+describe('Quick add', () => {
+  it('saves once, however fast you tap', async () => {
+    mockWrites.create.mockImplementationOnce(never);
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await type(['5']);
+    await press('Rent');
+    await press('Rent');
+    expect(mockWrites.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when saving fails, and lets you try again', async () => {
+    mockWrites.create.mockImplementationOnce(fail);
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await type(['5']);
+    await press('Rent');
+    expect(screen.getByText("That didn't save. Try again.")).toBeOnTheScreen();
+    await press('Rent');
+    expect(mockWrites.create).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves an expense with an amount and one tap, then offers Undo', async () => {
+    const onSaved = jest.fn();
+    await show(<QuickAddForm onSaved={onSaved} />);
+
+    await type(['4', '5', '0']);
+    await press('Groceries');
+
+    expect(mockWrites.create).toHaveBeenCalledWith('entries', {
+      kind: 'expense',
+      amountPaise: 45_000,
+      date: today,
+      status: 'confirmed',
+      categoryId: 'food',
+      assetId: null,
+      liabilityId: null,
+      recurringRuleId: null,
+      note: null,
+    });
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.getByText('Expense saved')).toBeOnTheScreen();
+    await press('Undo');
+    expect(mockWrites.remove).toHaveBeenCalledWith('entries', 'new-id');
+  });
+
+  it('asks for an amount instead of saving nothing', async () => {
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await press('Rent');
+    expect(screen.getByText('Type an amount first.')).toBeOnTheScreen();
+    expect(mockWrites.create).not.toHaveBeenCalled();
+  });
+
+  it('saves the note and an earlier date', async () => {
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await type(['9']);
+    await fireEvent.changeText(screen.getByLabelText('Note (optional)'), '  Tea  ');
+    await press('Yesterday');
+    await press('Rent');
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'entries',
+      expect.objectContaining({ note: 'Tea', date: addDays(today, -1), categoryId: 'rent' }),
+    );
+  });
+
+  it('explains why a cost cannot be added without an asset', async () => {
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await press('Cost');
+    expect(screen.getByText(/A cost belongs to an asset/)).toBeOnTheScreen();
+  });
+});
+
+describe('Entries', () => {
+  it('groups by day and opens an entry', async () => {
+    mockEntries = [entry()];
+    const onOpen = jest.fn();
+    await show(<EntriesScreen onOpen={onOpen} />);
+    expect(screen.getAllByText('Today').length).toBeGreaterThan(0);
+    await fireEvent.press(screen.getByText('Milk'));
+    expect(onOpen).toHaveBeenCalledWith('e1');
+  });
+
+  it('deletes with the screen reader action, and can undo', async () => {
+    mockEntries = [entry()];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    await act(async () => {
+      await fireEvent(screen.getByRole('button', { name: /Milk/ }), 'accessibilityAction', {
+        nativeEvent: { actionName: 'delete' },
+      });
+    });
+    expect(mockWrites.remove).toHaveBeenCalledWith('entries', 'e1');
+    await press('Undo');
+    expect(mockWrites.restore).toHaveBeenCalledWith('entries', 'e1');
+  });
+
+  it('keeps the chip of the category you filtered by, even with no entries left', async () => {
+    mockEntries = [entry(), entry({ id: 'e2', categoryId: 'rent', note: 'May' })];
+    const view = await show(<EntriesScreen onOpen={jest.fn()} />);
+    await press('Groceries');
+    expect(screen.queryByText('May')).toBeNull();
+
+    mockEntries = [entry({ id: 'e2', categoryId: 'rent', note: 'May' })];
+    await view.rerender(
+      <ThemeProvider initialPreference="light">
+        <ToastProvider>
+          <EntriesScreen onOpen={jest.fn()} />
+        </ToastProvider>
+      </ThemeProvider>,
+    );
+    await press('Groceries'); // still there, so it can be turned off
+    expect(screen.getByText('May')).toBeOnTheScreen();
+  });
+
+  it('undoes only once, and says if a delete fails', async () => {
+    mockEntries = [entry()];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    const swipeAway = () =>
+      fireEvent(screen.getByRole('button', { name: /Milk/ }), 'accessibilityAction', {
+        nativeEvent: { actionName: 'delete' },
+      });
+    await act(async () => {
+      await swipeAway();
+    });
+    const undo = screen.getByLabelText('Undo');
+    await fireEvent.press(undo);
+    await fireEvent.press(undo);
+    expect(mockWrites.restore).toHaveBeenCalledTimes(1);
+
+    mockWrites.remove.mockImplementationOnce(fail);
+    await act(async () => {
+      await swipeAway();
+    });
+    expect(screen.getByText("That didn't work. Try again.")).toBeOnTheScreen();
+  });
+
+  it('says when a search matches nothing, and clears it', async () => {
+    mockEntries = [entry()];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    await fireEvent.changeText(screen.getByLabelText('Search notes'), 'petrol');
+    expect(screen.getByText('No entries match')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText('Clear filters'));
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+  });
+
+  it('tells you how to start when a month is empty', async () => {
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.getByText('Tap + to add what you spend and earn.')).toBeOnTheScreen();
+  });
+});
+
+describe('Edit entry', () => {
+  it('keeps your choice when you tap the kind that is already selected', async () => {
+    mockEntries = [entry()];
+    await show(<EntryEditScreen id="e1" onDone={jest.fn()} />);
+    await press('Rent');
+    await press('Expense');
+    await fireEvent.press(screen.getByText('Save entry'));
+    expect(mockWrites.update).toHaveBeenCalledWith(
+      'entries',
+      'e1',
+      expect.objectContaining({ categoryId: 'rent' }),
+    );
+  });
+
+  it('saves and leaves once, even after a double tap', async () => {
+    mockEntries = [entry()];
+    const onDone = jest.fn();
+    await show(<EntryEditScreen id="e1" onDone={onDone} />);
+    await fireEvent.press(screen.getByText('Save entry'));
+    await fireEvent.press(screen.getByText('Save entry'));
+    expect(mockWrites.update).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes and leaves once', async () => {
+    mockEntries = [entry()];
+    const onDone = jest.fn();
+    await show(<EntryEditScreen id="e1" onDone={onDone} />);
+    await fireEvent.press(screen.getByText('Delete'));
+    await fireEvent.press(screen.getByText('Delete'));
+    expect(mockWrites.remove).toHaveBeenCalledTimes(1);
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves a new amount and category', async () => {
+    mockEntries = [entry()];
+    const onDone = jest.fn();
+    await show(<EntryEditScreen id="e1" onDone={onDone} />);
+    await press('Delete last digit');
+    await press('9');
+    await press('Rent');
+    await fireEvent.press(screen.getByText('Save entry'));
+    expect(mockWrites.update).toHaveBeenCalledWith('entries', 'e1', {
+      kind: 'expense',
+      amountPaise: 45_059,
+      date: today,
+      note: 'Milk',
+      categoryId: 'rent',
+      assetId: null,
+      liabilityId: null,
+    });
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('wants a new target after the kind changes', async () => {
+    mockEntries = [entry()];
+    await show(<EntryEditScreen id="e1" onDone={jest.fn()} />);
+    await press('Income');
+    await fireEvent.press(screen.getByText('Save entry'));
+    expect(screen.getByText('Choose what this was for.')).toBeOnTheScreen();
+    expect(mockWrites.update).not.toHaveBeenCalled();
+  });
+
+  it('says so if the entry is gone', async () => {
+    await show(<EntryEditScreen id="missing" onDone={jest.fn()} />);
+    expect(screen.getByText('This entry was deleted')).toBeOnTheScreen();
+  });
+});

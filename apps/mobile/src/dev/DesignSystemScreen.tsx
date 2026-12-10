@@ -26,6 +26,7 @@ import {
   CategoryGrid,
   Chip,
   ConfirmDialog,
+  DateField,
   EmptyState,
   ErrorScreen,
   Fab,
@@ -41,6 +42,7 @@ import {
   SegmentedControl,
   Sheet,
   StatTile,
+  SwipeRow,
   Switch,
   Text,
   TextField,
@@ -84,6 +86,7 @@ export function DesignSystemScreen() {
   const [chip, setChip] = useState('month');
   const [monthsBack, setMonthsBack] = useState(0);
   const [note, setNote] = useState('');
+  const [date, setDate] = useState('2026-12-10');
   const [lock, setLock] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -148,6 +151,20 @@ export function DesignSystemScreen() {
           assetIncomePaise={1_500_000}
           periodLabel="so far this month"
         />
+
+        <SectionHeader title="Date" />
+        <DateField value={date} today="2026-12-10" onChange={setDate} />
+
+        <SectionHeader title="Swipe to delete" />
+        <Card flush>
+          <SwipeRow onDelete={() => setNote('Deleted')}>
+            <ListRow
+              icon={ShoppingBasket}
+              title="Swipe me left"
+              onDelete={() => setNote('Deleted')}
+            />
+          </SwipeRow>
+        </Card>
 
         <SectionHeader title="Ledger" />
         <Card flush>

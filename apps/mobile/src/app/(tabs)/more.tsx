@@ -23,7 +23,13 @@ export default function MoreScreen() {
         <ListRow icon={Landmark} title="Liabilities" subtitle={COMING_SOON} divider />
         <ListRow icon={Gauge} title="Runway" subtitle={COMING_SOON} divider />
         <ListRow icon={CalendarClock} title="Recurring" subtitle={COMING_SOON} divider />
-        <ListRow icon={Tags} title="Categories" subtitle={COMING_SOON} divider />
+        <ListRow
+          icon={Tags}
+          title="Categories"
+          onPress={() => router.push('/categories')}
+          chevron
+          divider
+        />
         <ListRow icon={Settings} title="Settings" subtitle={COMING_SOON} />
       </Card>
 
