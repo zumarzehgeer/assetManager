@@ -11,6 +11,7 @@ import {
   monthOf,
   monthRange,
   localDate,
+  weekday,
 } from './dates';
 
 describe('isDateString', () => {
@@ -76,5 +77,13 @@ describe('localDate', () => {
   it("is the calendar date on the phone's own clock", () => {
     expect(localDate(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
     expect(localDate(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
+  });
+});
+
+describe('weekday', () => {
+  it('counts from Monday', () => {
+    expect(weekday('2026-12-07')).toBe(0); // a Monday
+    expect(weekday('2026-12-13')).toBe(6); // a Sunday
+    expect(weekday('2026-12-01')).toBe(1);
   });
 });

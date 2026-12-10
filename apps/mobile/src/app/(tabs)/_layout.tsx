@@ -1,9 +1,13 @@
 import { Tabs } from 'expo-router';
 import { Ellipsis, House, List, Wallet, type LucideIcon } from 'lucide-react-native';
+import { useState } from 'react';
 import { View, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { QuickAddSheet } from '@/features/entries';
 import { headerOptions } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
+import { Fab } from '@/ui';
 
 /**
  * The selected tab gets a soft pill behind its icon as well as the blue colour,
@@ -42,32 +46,41 @@ const TABS = [
   { name: 'more', title: 'More', icon: Ellipsis },
 ] as const;
 
+/** Height of the tab bar above the system navigation, plus a gap. */
+const FAB_ABOVE_TABS = 72;
+
 export default function TabLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [adding, setAdding] = useState(false);
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontFamily: fontFamily.medium, fontSize: 12 },
-        ...headerOptions(colors),
-        sceneStyle: { backgroundColor: colors.bg },
-      }}
-    >
-      {TABS.map(({ name, title, icon }) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{
-            title,
-            tabBarIcon: ({ color, focused }) => (
-              <TabIcon icon={icon} color={color} focused={focused} />
-            ),
-          }}
-        />
-      ))}
-    </Tabs>
+    <View style={{ flex: 1 }}>
+      <Tabs
+        screenOptions={{
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.textMuted,
+          tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+          tabBarLabelStyle: { fontFamily: fontFamily.medium, fontSize: 12 },
+          ...headerOptions(colors),
+          sceneStyle: { backgroundColor: colors.bg },
+        }}
+      >
+        {TABS.map(({ name, title, icon }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              tabBarIcon: ({ color, focused }) => (
+                <TabIcon icon={icon} color={color} focused={focused} />
+              ),
+            }}
+          />
+        ))}
+      </Tabs>
+      <Fab bottom={insets.bottom + FAB_ABOVE_TABS} onPress={() => setAdding(true)} />
+      <QuickAddSheet visible={adding} onClose={() => setAdding(false)} />
+    </View>
   );
 }

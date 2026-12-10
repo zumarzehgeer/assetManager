@@ -8,11 +8,11 @@ import tseslint from 'typescript-eslint';
 /**
  * Architecture boundaries (docs/ARCHITECTURE.md). Imports only point "down":
  *   app (routes) → shell, dev, features → ui → theme → packages
- *   app, dev, features → db → packages
+ *   app, dev, features → db, lib → packages
  * Anything outside a folder uses its public index ('@/ui', '@/features/home'), never a file inside it.
  */
 const noDeepImports = {
-  group: ['@/db/*', '@/ui/*', '@/theme/*', '@/shell/*', '@/features/*/*'],
+  group: ['@/db/*', '@/lib/*', '@/ui/*', '@/theme/*', '@/shell/*', '@/features/*/*'],
   message: "Import from the folder's public index instead, e.g. '@/ui' or '@/features/home'.",
 };
 const restrict = (...patterns) => ({
@@ -80,7 +80,7 @@ export default tseslint.config(
     files: ['apps/mobile/src/shell/**/*.{ts,tsx}'],
     rules: restrict(
       upward(
-        ['@/app', '@/db', '@/dev', '@/features', '@/ui'],
+        ['@/app', '@/db', '@/dev', '@/features', '@/lib', '@/ui'],
         'The shell wires fonts and navigation only; it sits beside the routes.',
       ),
     ),
@@ -97,7 +97,7 @@ export default tseslint.config(
           patterns: [
             noDeepImports,
             upward(
-              ['@/app', '@/db', '@/dev', '@/features', '@/shell'],
+              ['@/app', '@/db', '@/dev', '@/features', '@/lib', '@/shell'],
               'The design system must not depend on screens, features or the app shell.',
             ),
           ],
@@ -109,7 +109,7 @@ export default tseslint.config(
     files: ['apps/mobile/src/theme/**/*.{ts,tsx}'],
     rules: restrict(
       upward(
-        ['@/app', '@/db', '@/dev', '@/features', '@/shell', '@/ui'],
+        ['@/app', '@/db', '@/dev', '@/features', '@/lib', '@/shell', '@/ui'],
         'The theme is the bottom layer of the app.',
       ),
     ),
@@ -118,8 +118,17 @@ export default tseslint.config(
     files: ['apps/mobile/src/db/**/*.{ts,tsx}'],
     rules: restrict(
       upward(
-        ['@/app', '@/dev', '@/features', '@/shell', '@/theme', '@/ui'],
+        ['@/app', '@/dev', '@/features', '@/lib', '@/shell', '@/theme', '@/ui'],
         'The database layer knows nothing about screens or design.',
+      ),
+    ),
+  },
+  {
+    files: ['apps/mobile/src/lib/**/*.{ts,tsx}'],
+    rules: restrict(
+      upward(
+        ['@/app', '@/db', '@/dev', '@/features', '@/shell', '@/theme', '@/ui'],
+        'Helpers in lib/ use only the packages.',
       ),
     ),
   },

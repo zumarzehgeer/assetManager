@@ -50,13 +50,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   // Created once and kept for the provider's lifetime.
   const [opacity] = useState(() => new Animated.Value(0));
   const nextId = useRef(1);
+  /** The button stays on screen while the toast fades, so a second tap must do nothing. */
+  const actedOn = useRef(0);
 
   const hide = useCallback(() => {
     Animated.timing(opacity, {
       toValue: 0,
       duration: fadeOut,
       useNativeDriver: true,
-    }).start(() => setToast(null));
+    }).start(({ finished }) => {
+      // A new toast interrupts the fade; it must not be removed along with the old one.
+      if (finished) setToast(null);
+    });
   }, [opacity, fadeOut]);
 
   const show = useCallback((options: ToastOptions) => {
@@ -107,6 +112,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {toast.actionLabel && toast.onAction ? (
               <Pressable
                 onPress={() => {
+                  if (actedOn.current === toast.id) return;
+                  actedOn.current = toast.id;
                   toast.onAction?.();
                   hide();
                 }}

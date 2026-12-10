@@ -41,7 +41,9 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={segment.value}
-            onPress={() => onChange(segment.value)}
+            onPress={() => {
+              if (!selected) onChange(segment.value);
+            }}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             accessibilityLabel={segment.label}

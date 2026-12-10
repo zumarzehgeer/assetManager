@@ -1,0 +1,164 @@
+/** What the entry screens need to work out, kept apart from how they look. */
+import {
+  isCounted,
+  signedPaise,
+  sum,
+  type DateString,
+  type Entry,
+  type EntryKind,
+  type Paise,
+} from '@asset-manager/core';
+import { CreditCard, Wallet, type LucideIcon } from 'lucide-react-native';
+
+import { categoryIcon } from '@/features/categories';
+
+export const KINDS: { value: EntryKind; label: string }[] = [
+  { value: 'expense', label: 'Expense' },
+  { value: 'income', label: 'Income' },
+  { value: 'asset_cost', label: 'Cost' },
+  { value: 'liability_payment', label: 'EMI' },
+];
+
+export const kindLabel = (kind: EntryKind): string =>
+  KINDS.find((k) => k.value === kind)?.label ?? 'Entry';
+
+/** Which pen an entry is written in: blue for money in, red for money out. */
+export const moneyKind = (kind: EntryKind): 'income' | 'expense' =>
+  kind === 'income' ? 'income' : 'expense';
+
+export type ListedEntry = Entry & { note: string | null };
+
+type Links = Pick<Entry, 'categoryId' | 'assetId' | 'liabilityId'>;
+
+/** Everything an entry can point at. */
+export interface Lookup {
+  categories: readonly {
+    id: string;
+    name: string;
+    kind: 'expense' | 'income';
+    icon: string;
+    archived: boolean;
+  }[];
+  assets: readonly { id: string; name: string; isActive: boolean }[];
+  liabilities: readonly { id: string; name: string; isActive: boolean }[];
+}
+
+/** One thing you can tap to say what an entry was for. */
+export interface Target {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  link: keyof Links;
+}
+
+export const linkedId = (links: Links): string | null =>
+  links.categoryId ?? links.assetId ?? links.liabilityId;
+
+export const linksFor = (target: Target): Links => ({
+  categoryId: null,
+  assetId: null,
+  liabilityId: null,
+  [target.link]: target.id,
+});
+
+/**
+ * What an entry of this kind can be for. Archived categories and inactive assets and loans
+ * are left out, except the one an entry being edited already uses (`keepId`).
+ */
+export function targetsFor(kind: EntryKind, lookup: Lookup, keepId?: string | null): Target[] {
+  const categories = (of: 'expense' | 'income'): Target[] =>
+    lookup.categories
+      .filter((c) => c.kind === of && (!c.archived || c.id === keepId))
+      .map((c) => ({ id: c.id, label: c.name, icon: categoryIcon(c.icon), link: 'categoryId' }));
+  const assets: Target[] = lookup.assets
+    .filter((a) => a.isActive || a.id === keepId)
+    .map((a) => ({ id: a.id, label: a.name, icon: Wallet, link: 'assetId' }));
+  const loans: Target[] = lookup.liabilities
+    .filter((l) => l.isActive || l.id === keepId)
+    .map((l) => ({ id: l.id, label: l.name, icon: CreditCard, link: 'liabilityId' }));
+
+  switch (kind) {
+    case 'expense':
+      return categories('expense');
+    case 'income':
+      return [...assets, ...categories('income')];
+    case 'asset_cost':
+      return assets;
+    case 'liability_payment':
+      return loans;
+  }
+}
+
+/** Most recently used first; the rest keep their order. `recent` is newest first. */
+export function recentFirst(targets: readonly Target[], recent: readonly Links[]): Target[] {
+  const rank = (target: Target) => {
+    const i = recent.findIndex((entry) => linkedId(entry) === target.id);
+    return i < 0 ? recent.length : i;
+  };
+  return [...targets].sort((a, b) => rank(a) - rank(b));
+}
+
+/** The name and icon to show for an entry. A parent that hasn't synced yet is "Unknown" (F41). */
+export function describeEntry(entry: Links, lookup: Lookup): { title: string; icon: LucideIcon } {
+  if (entry.categoryId !== null) {
+    const category = lookup.categories.find((c) => c.id === entry.categoryId);
+    return {
+      title: category?.name ?? 'Unknown category',
+      icon: categoryIcon(category?.icon ?? ''),
+    };
+  }
+  if (entry.assetId !== null) {
+    const asset = lookup.assets.find((a) => a.id === entry.assetId);
+    return { title: asset?.name ?? 'Unknown asset', icon: Wallet };
+  }
+  const loan = lookup.liabilities.find((l) => l.id === entry.liabilityId);
+  return { title: loan?.name ?? 'Unknown loan', icon: CreditCard };
+}
+
+export interface EntryFilter {
+  kind: EntryKind | 'all';
+  categoryId: string | null;
+  /** Matched against notes, ignoring case. */
+  search: string;
+}
+
+export const NO_FILTER: EntryFilter = { kind: 'all', categoryId: null, search: '' };
+
+export function filterEntries<T extends ListedEntry>(
+  entries: readonly T[],
+  { kind, categoryId, search }: EntryFilter,
+): T[] {
+  const wanted = search.trim().toLowerCase();
+  return entries.filter(
+    (e) =>
+      (kind === 'all' || e.kind === kind) &&
+      (categoryId === null || e.categoryId === categoryId) &&
+      (wanted === '' || (e.note ?? '').toLowerCase().includes(wanted)),
+  );
+}
+
+export interface Day<T> {
+  date: DateString;
+  /** Money in minus money out that day. */
+  netPaise: Paise;
+  data: T[];
+}
+
+/** Splits entries, already newest first, into days. */
+export function groupByDay<T extends Entry>(entries: readonly T[]): Day<T>[] {
+  const days: Day<T>[] = [];
+  for (const entry of entries) {
+    const last = days.at(-1);
+    if (last?.date === entry.date) last.data.push(entry);
+    else days.push({ date: entry.date, netPaise: 0, data: [entry] });
+  }
+  for (const day of days) day.netPaise = sum(day.data.filter(isCounted).map(signedPaise));
+  return days;
+}
+
+/** Paise as the keypad would have it typed: 45050 → "450.50", 45000 → "450". */
+export function keypadText(paise: Paise): string {
+  const rest = paise % 100;
+  const rupees = String((paise - rest) / 100);
+  return rest === 0 ? rupees : `${rupees}.${String(rest).padStart(2, '0')}`;
+}

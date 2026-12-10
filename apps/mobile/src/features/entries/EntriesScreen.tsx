@@ -1,0 +1,179 @@
+/** Every entry of a month, grouped by day, with filters (plan section 10). */
+import { addMonths, formatDay, formatMonth, monthOf, type Month } from '@asset-manager/core';
+import { List, SearchX } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { ScrollView, SectionList, View } from 'react-native';
+
+import { useEntries } from '@/db';
+import { useToday } from '@/lib';
+import { useTheme } from '@/theme';
+import { Chip, EmptyState, Money, MonthSwitcher, Text, TextField } from '@/ui';
+
+import { EntryRow } from './EntryRow';
+import {
+  filterEntries,
+  groupByDay,
+  KINDS,
+  NO_FILTER,
+  type EntryFilter,
+  type Lookup,
+} from './model';
+import { useDeleteEntry } from './useDeleteEntry';
+import { useLookup } from './useLookup';
+
+export interface EntriesScreenProps {
+  onOpen: (id: string) => void;
+}
+
+export function EntriesScreen({ onOpen }: EntriesScreenProps) {
+  const { colors, spacing } = useTheme();
+  const today = useToday();
+  const [month, setMonth] = useState<Month>(() => monthOf(today));
+  const [filter, setFilter] = useState<EntryFilter>(NO_FILTER);
+  const entries = useEntries(month);
+  const lookup = useLookup();
+  const remove = useDeleteEntry();
+
+  const days = useMemo(() => groupByDay(filterEntries(entries ?? [], filter)), [entries, filter]);
+  const change = (part: Partial<EntryFilter>) => setFilter((f) => ({ ...f, ...part }));
+  const goTo = (next: Month) => {
+    setMonth(next);
+    // The category you filtered by may not appear in another month.
+    change({ categoryId: null });
+  };
+
+  const header = (
+    <View style={{ gap: spacing.md, padding: spacing.lg }}>
+      <MonthSwitcher
+        label={formatMonth(month)}
+        onPrevious={() => goTo(addMonths(month, -1))}
+        onNext={() => goTo(addMonths(month, 1))}
+        nextDisabled={month >= monthOf(today)}
+      />
+      <ChipRow>
+        {[{ value: 'all' as const, label: 'All' }, ...KINDS].map((k) => (
+          <Chip
+            key={k.value}
+            label={k.label}
+            selected={filter.kind === k.value}
+            onPress={() => change({ kind: k.value, categoryId: null })}
+          />
+        ))}
+      </ChipRow>
+      {lookup ? (
+        <CategoryChips
+          lookup={lookup}
+          used={filterEntries(entries ?? [], { ...NO_FILTER, kind: filter.kind })}
+          selected={filter.categoryId}
+          onSelect={(categoryId) => change({ categoryId })}
+        />
+      ) : null}
+      <TextField
+        label="Search notes"
+        value={filter.search}
+        onChangeText={(search) => change({ search })}
+      />
+    </View>
+  );
+
+  const loaded = entries !== undefined && lookup !== undefined;
+  const empty = !loaded ? null : entries.length === 0 ? (
+    <EmptyState
+      icon={List}
+      title={`Nothing in ${formatMonth(month)}`}
+      message="Tap + to add what you spend and earn."
+    />
+  ) : (
+    <EmptyState
+      icon={SearchX}
+      title="No entries match"
+      actionLabel="Clear filters"
+      onAction={() => setFilter(NO_FILTER)}
+    />
+  );
+
+  return (
+    <SectionList
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingBottom: spacing.xxxl * 3 }}
+      sections={loaded ? days : []}
+      keyExtractor={(entry) => entry.id}
+      // An element rather than a component, so typing in the search box keeps its focus.
+      ListHeaderComponent={header}
+      ListEmptyComponent={empty ?? undefined}
+      keyboardShouldPersistTaps="handled"
+      renderSectionHeader={({ section }) => (
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            gap: spacing.md,
+            paddingHorizontal: spacing.lg,
+            paddingVertical: spacing.sm,
+            backgroundColor: colors.bg,
+          }}
+        >
+          <Text variant="label" color="textMuted" accessibilityRole="header">
+            {formatDay(section.date, today)}
+          </Text>
+          <Money paise={section.netPaise} kind="net" variant="label" />
+        </View>
+      )}
+      renderItem={({ item }) =>
+        lookup ? (
+          <EntryRow
+            entry={item}
+            lookup={lookup}
+            onOpen={onOpen}
+            onDelete={(id) => void remove(id)}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+function ChipRow({ children }: { children: React.ReactNode }) {
+  const { spacing } = useTheme();
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={{ gap: spacing.sm }}
+      keyboardShouldPersistTaps="handled"
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+/** One chip for each category that has entries this month. Tap again to clear. */
+function CategoryChips({
+  lookup,
+  used,
+  selected,
+  onSelect,
+}: {
+  lookup: Lookup;
+  used: readonly { categoryId: string | null }[];
+  selected: string | null;
+  onSelect: (id: string | null) => void;
+}) {
+  const ids = new Set(used.map((e) => e.categoryId));
+  // The chosen one stays even with nothing left in it, so it can be turned off.
+  const categories = lookup.categories.filter((c) => ids.has(c.id) || c.id === selected);
+  if (categories.length < 2 && selected === null) return null;
+
+  return (
+    <ChipRow>
+      {categories.map((c) => (
+        <Chip
+          key={c.id}
+          label={c.name}
+          selected={selected === c.id}
+          onPress={() => onSelect(selected === c.id ? null : c.id)}
+        />
+      ))}
+    </ChipRow>
+  );
+}

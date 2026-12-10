@@ -42,6 +42,8 @@ function RootNavigator() {
           screenOptions={{ ...headerOptions(colors), contentStyle: { backgroundColor: colors.bg } }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="entry/[id]" options={{ title: 'Edit entry' }} />
+          <Stack.Screen name="categories" options={{ title: 'Categories' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
           <Stack.Screen name="database" options={{ title: 'Database check' }} />

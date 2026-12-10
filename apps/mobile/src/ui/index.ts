@@ -13,10 +13,12 @@ export * from './primitives/Text';
 export * from './controls/Button';
 export * from './controls/CategoryGrid';
 export * from './controls/Chip';
+export * from './controls/DateField';
 export * from './controls/Fab';
 export * from './controls/IconButton';
 export * from './controls/MonthSwitcher';
 export * from './controls/SegmentedControl';
+export * from './controls/SwipeRow';
 export * from './controls/Switch';
 export * from './controls/TextField';
 
@@ -45,3 +47,4 @@ export * from './overlays/Toast';
 // Feedback: empty and error states.
 export * from './feedback/EmptyState';
 export * from './feedback/ErrorScreen';
+export * from './feedback/useAction';

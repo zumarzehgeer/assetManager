@@ -14,6 +14,7 @@ import {
   categoriesQuery,
   entriesInMonthQuery,
   entriesSinceQuery,
+  entryQuery,
   firstHistoryDateQuery,
   liabilitiesQuery,
   recurringRulesQuery,
@@ -43,6 +44,12 @@ export const useEntries = (month: Month) => useRows(entriesInMonthQuery(getDb(),
 
 export const useEntriesSince = (from: DateString) =>
   useRows(entriesSinceQuery(getDb(), from), from);
+
+/** `null` if there is no such entry, or it was deleted. */
+export function useEntry(id: string) {
+  const rows = useRows(entryQuery(getDb(), id), id);
+  return rows && (rows[0] ?? null);
+}
 
 /** The date your history starts, or null with no entries yet. */
 export function useFirstHistoryDate() {

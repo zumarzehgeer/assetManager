@@ -58,6 +58,11 @@ export const daysBetween = (from: DateString, to: DateString): number =>
 export const lastDayOfMonth = (month: Month): DateString =>
   addDays(`${addMonths(month, 1)}-01`, -1);
 
+/** 0 for Monday to 6 for Sunday, for laying out a calendar. */
+export function weekday(date: DateString): number {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
 const monthName = (month: Month): string => String(MONTH_NAMES[Number(month.slice(5, 7)) - 1]);
 
 /** "December 2026". */

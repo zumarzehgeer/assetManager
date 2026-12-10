@@ -1,15 +1,10 @@
-import { List } from 'lucide-react-native';
+import { router } from 'expo-router';
 
-import { EmptyState, Screen } from '@/ui';
+import { EntriesScreen } from '@/features/entries';
 
-export default function EntriesScreen() {
+export default function EntriesRoute() {
+  // `navigate`, unlike `push`, opens one screen even if you tap twice.
   return (
-    <Screen>
-      <EmptyState
-        icon={List}
-        title="No entries yet"
-        message="Everything you spend and earn will be listed here, grouped by day."
-      />
-    </Screen>
+    <EntriesScreen onOpen={(id) => router.navigate({ pathname: '/entry/[id]', params: { id } })} />
   );
 }
