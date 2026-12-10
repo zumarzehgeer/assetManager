@@ -19,7 +19,10 @@ export interface Coverage {
   totalPaise: Paise;
   /** Asset income left over after every essential is paid for. */
   sparePaise: Paise;
-  /** Whole percent of essentials covered, rounded down so 99.6% never shows as 100%. */
+  /**
+   * Whole percent of essentials covered, rounded down so 99.6% never shows as 100%. At most
+   * 100; below zero when assets cost more than they earned.
+   */
   percent: number;
 }
 
@@ -39,6 +42,7 @@ export function allocateCoverage(essentials: Essential[], assetIncomePaise: Pais
   });
   const totalPaise = sorted.reduce((sum, e) => sum + e.paise, 0);
   const coveredTotal = rows.reduce((sum, r) => sum + r.coveredPaise, 0);
-  const percent = totalPaise === 0 ? 0 : Math.floor((coveredTotal * 100) / totalPaise);
+  const earned = assetIncomePaise < 0 ? assetIncomePaise : coveredTotal;
+  const percent = totalPaise === 0 ? 0 : Math.floor((earned * 100) / totalPaise);
   return { rows, totalPaise, sparePaise: remaining, percent };
 }

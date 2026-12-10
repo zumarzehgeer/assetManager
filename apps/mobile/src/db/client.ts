@@ -4,6 +4,7 @@ import { getRandomBytes } from 'expo-crypto';
 import { openDatabaseSync } from 'expo-sqlite';
 
 import { uuidv7 } from './ids';
+import { writeSetting, type SettingKey } from './settings';
 import { createWrites } from './writes';
 
 const DATABASE_NAME = 'asset-manager.db';
@@ -23,3 +24,5 @@ export function getWrites() {
     newId: () => uuidv7(Date.now(), getRandomBytes(10)),
   });
 }
+
+export const setSetting = (key: SettingKey, value: string) => writeSetting(getDb(), key, value);

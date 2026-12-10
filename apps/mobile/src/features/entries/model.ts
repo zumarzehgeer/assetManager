@@ -155,10 +155,3 @@ export function groupByDay<T extends Entry>(entries: readonly T[]): Day<T>[] {
   for (const day of days) day.netPaise = sum(day.data.filter(isCounted).map(signedPaise));
   return days;
 }
-
-/** Paise as the keypad would have it typed: 45050 → "450.50", 45000 → "450". */
-export function keypadText(paise: Paise): string {
-  const rest = paise % 100;
-  const rupees = String((paise - rest) / 100);
-  return rest === 0 ? rupees : `${rupees}.${String(rest).padStart(2, '0')}`;
-}

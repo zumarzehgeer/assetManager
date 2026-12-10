@@ -50,6 +50,10 @@ function assertWholePaise(paise: Paise): void {
   }
 }
 
+/** A whole percent with the same minus sign as amounts: −10 → "−10%". */
+export const formatPercent = (percent: number): string =>
+  `${percent < 0 ? MINUS : ''}${Math.abs(percent)}%`;
+
 /** Formats paise as rupees: 45050 → "₹450.50", 10000000 → "₹1,00,000", −120000 → "−₹1,200". */
 export function formatINR(paise: Paise, options: FormatOptions = {}): string {
   assertWholePaise(paise);

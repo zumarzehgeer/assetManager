@@ -65,3 +65,11 @@ describe('allocateCoverage', () => {
     });
   });
 });
+
+describe('allocateCoverage with assets that lost money', () => {
+  it('gives a negative percent and fills nothing', () => {
+    const coverage = allocateCoverage([{ id: 'rent', label: 'Rent', paise: 1_000_000 }], -100_000);
+    expect(coverage.percent).toBe(-10);
+    expect(coverage.rows[0]?.coveredPaise).toBe(0);
+  });
+});

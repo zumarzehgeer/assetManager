@@ -19,9 +19,21 @@ export default function MoreScreen() {
   return (
     <Screen>
       <Card flush>
-        <ListRow icon={ShieldCheck} title="Essentials" subtitle={COMING_SOON} divider />
+        <ListRow
+          icon={ShieldCheck}
+          title="Essentials"
+          onPress={() => router.push('/essentials')}
+          chevron
+          divider
+        />
         <ListRow icon={Landmark} title="Liabilities" subtitle={COMING_SOON} divider />
-        <ListRow icon={Gauge} title="Runway" subtitle={COMING_SOON} divider />
+        <ListRow
+          icon={Gauge}
+          title="Runway"
+          onPress={() => router.push('/runway')}
+          chevron
+          divider
+        />
         <ListRow icon={CalendarClock} title="Recurring" subtitle={COMING_SOON} divider />
         <ListRow
           icon={Tags}

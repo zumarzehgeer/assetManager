@@ -22,7 +22,7 @@ const ASSET_INCOME = [1_050_000, 1_260_000, 1_500_000];
 
 /**
  * Dev-only: Home laid out with the design system and sample data (docs/DESIGN.md, section 2).
- * The real Home screen is built in Phase 4 on top of the local database.
+ * The real Home screen (features/home) shows your own numbers.
  */
 export function HomePreviewScreen() {
   const { spacing } = useTheme();

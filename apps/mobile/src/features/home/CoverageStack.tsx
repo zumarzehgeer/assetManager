@@ -1,6 +1,7 @@
 import {
   allocateCoverage,
   formatINR,
+  formatPercent,
   spokenINR,
   type CoveredEssential,
   type Essential,
@@ -19,6 +20,8 @@ export interface CoverageStackProps {
   assetIncomePaise: Paise;
   /** For example "in December". Completes "Your assets paid for 42% of your essentials …". */
   periodLabel?: string;
+  /** A figure to read this one against, for example "Last month: 38%". */
+  comparison?: string;
   /** Shown when no essentials are set up yet: opens the Essentials screen. */
   onSetUpEssentials?: () => void;
 }
@@ -31,6 +34,7 @@ export function CoverageStack({
   essentials,
   assetIncomePaise,
   periodLabel,
+  comparison,
   onSetUpEssentials,
 }: CoverageStackProps) {
   const { spacing, motion } = useTheme();
@@ -56,15 +60,25 @@ export function CoverageStack({
   }, [progress, reduceMotion, motion.reveal]);
 
   if (coverage.rows.length === 0) {
+    // Chosen, but none has a budget or any spending yet, so there is nothing to fill.
+    const chosen = essentials.length > 0;
     return (
       <View style={{ gap: spacing.md }}>
-        <Text variant="heading">How much of your life do your assets pay for?</Text>
+        <Text variant="heading">
+          {chosen
+            ? 'What do your essentials cost?'
+            : 'How much of your life do your assets pay for?'}
+        </Text>
         <Text color="textMuted">
-          Mark the costs you can't cut, like rent and groceries. Income from your assets then fills
-          them, largest bill first.
+          {chosen
+            ? 'Add a rough monthly amount to each, and income from your assets can fill them.'
+            : "Mark the costs you can't cut, like rent and groceries. Income from your assets then fills them, largest bill first."}
         </Text>
         {onSetUpEssentials ? (
-          <Button label="Choose essentials" onPress={onSetUpEssentials} />
+          <Button
+            label={chosen ? 'Add amounts' : 'Choose essentials'}
+            onPress={onSetUpEssentials}
+          />
         ) : null}
       </View>
     );
@@ -73,15 +87,23 @@ export function CoverageStack({
   const spare = coverage.sparePaise > 0 && coverage.percent === 100;
   const period = periodLabel ? ` ${periodLabel}` : '';
   const spareText = spare ? `, with ${formatINR(coverage.sparePaise)} to spare` : '';
-  const noIncome = assetIncomePaise <= 0;
-  const noIncomeText = 'Log income from an asset and it fills these bills, largest first.';
+  // Assets that cost more than they earned make the ratio negative (plan 5.3).
+  const lost = Math.max(0, -assetIncomePaise);
+  const percentText = formatPercent(coverage.percent);
+  const note = lost
+    ? `Your assets cost ${formatINR(lost)} more than they earned.`
+    : assetIncomePaise === 0
+      ? 'Log income from an asset and it fills these bills, largest first.'
+      : '';
+  const spokenNote = lost ? `Your assets cost ${spokenINR(lost)} more than they earned.` : note;
   // One label for the whole block, so it must say everything the block shows.
   const summary = [
-    `Your assets paid for ${coverage.percent}% of your essentials${period}`,
+    `Your assets paid for ${percentText} of your essentials${period}`,
     `Essentials total ${spokenINR(coverage.totalPaise)}${
       spare ? `, with ${spokenINR(coverage.sparePaise)} to spare` : ''
     }`,
-    noIncome ? noIncomeText : '',
+    comparison ?? '',
+    spokenNote,
   ]
     .filter(Boolean)
     .join('. ');
@@ -91,15 +113,16 @@ export function CoverageStack({
       <View accessible accessibilityLabel={summary} style={{ gap: spacing.xs }}>
         <Text color="textMuted">Your assets paid for</Text>
         <Text variant="hero" tabular>
-          {coverage.percent}%
+          {percentText}
         </Text>
         <Text color="textMuted">
           of {formatINR(coverage.totalPaise)} in essentials{period}
           {spareText}
         </Text>
-        {noIncome ? (
+        {comparison ? <Text color="textMuted">{comparison}</Text> : null}
+        {note ? (
           <Text variant="caption" color="textMuted">
-            {noIncomeText}
+            {note}
           </Text>
         ) : null}
       </View>

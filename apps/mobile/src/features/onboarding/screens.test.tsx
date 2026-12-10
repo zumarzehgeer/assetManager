@@ -1,0 +1,267 @@
+/** The four Phase 4b screens against a stand-in database. */
+import { addDays, localDate } from '@asset-manager/core';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+
+import { EssentialsScreen } from '@/features/essentials';
+import { HomeScreen } from '@/features/home';
+import { RunwayScreen } from '@/features/runway';
+import { renderWithTheme } from '@/test/render';
+import { ToastProvider } from '@/ui';
+
+import { OnboardingScreen } from './OnboardingScreen';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
+const mockWrites = {
+  create: jest.fn(async () => 'new-id'),
+  update: jest.fn(async () => {}),
+};
+const mockSetSetting = jest.fn(async () => {});
+let mockCategories: object[] = [];
+let mockEntries: object[] = [];
+let mockSnapshots: object[] = [];
+
+jest.mock('@/db', () => {
+  const none: never[] = [];
+  return {
+    ONBOARDING_DONE: 'onboarding_done',
+    getWrites: () => mockWrites,
+    setSetting: (...args: unknown[]) => mockSetSetting(...(args as [])),
+    useCategories: () => mockCategories,
+    useEntriesSince: () => mockEntries,
+    useCashSnapshots: () => mockSnapshots,
+    useFirstHistoryDate: () => null,
+    useLiabilities: () => none,
+    useRecurringRules: () => none,
+  };
+});
+
+const today = localDate(new Date());
+const category = (id: string, name: string, over: object = {}) => ({
+  id,
+  name,
+  kind: 'expense',
+  icon: 'house',
+  isEssential: false,
+  monthlyBudgetPaise: null,
+  archived: false,
+  deletedAt: null,
+  sortOrder: 0,
+  ...over,
+});
+const snapshot = (over: object = {}) => ({
+  id: 's1',
+  date: today,
+  amountPaise: 6_000_000,
+  createdAt: `${today}T10:00:00.000Z`,
+  deletedAt: null,
+  ...over,
+});
+
+/** Logged today, after the snapshot. */
+const expense = (categoryId: string, amountPaise: number) => ({
+  id: `${categoryId}-${amountPaise}`,
+  kind: 'expense',
+  amountPaise,
+  date: today,
+  status: 'confirmed',
+  categoryId,
+  assetId: null,
+  liabilityId: null,
+  createdAt: `${today}T11:00:00.000Z`,
+  deletedAt: null,
+});
+
+const show = (ui: React.ReactElement) => renderWithTheme(<ToastProvider>{ui}</ToastProvider>);
+const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+async function type(keys: string[]) {
+  for (const key of keys) await press(key);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockEntries = [];
+  mockSnapshots = [];
+  mockCategories = [
+    category('rent', 'Rent', { isEssential: true, monthlyBudgetPaise: 1_000_000 }),
+    category('fun', 'Eating out'),
+  ];
+});
+
+describe('Onboarding', () => {
+  it('saves your essentials and balance, then leaves', async () => {
+    const onDone = jest.fn();
+    await show(<OnboardingScreen onDone={onDone} />);
+    await fireEvent.changeText(screen.getByLabelText('Rent a month, in rupees'), '12000');
+    await press('Eating out');
+    await press('Next');
+    await type(['5', '0', 'Double zero']);
+    await press('Finish');
+
+    expect(mockWrites.update).toHaveBeenCalledWith('categories', 'rent', {
+      isEssential: true,
+      monthlyBudgetPaise: 1_200_000,
+    });
+    expect(mockWrites.update).toHaveBeenCalledWith('categories', 'fun', {
+      isEssential: true,
+      monthlyBudgetPaise: null,
+    });
+    expect(mockWrites.create).toHaveBeenCalledWith('cashSnapshots', {
+      date: today,
+      amountPaise: 500_000,
+      note: null,
+    });
+    expect(mockSetSetting).toHaveBeenCalledWith('onboarding_done', 'yes');
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('changes nothing when you skip it', async () => {
+    const onDone = jest.fn();
+    await show(<OnboardingScreen onDone={onDone} />);
+    await press('Skip setup');
+    expect(mockWrites.update).not.toHaveBeenCalled();
+    expect(mockWrites.create).not.toHaveBeenCalled();
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('will not move on with an amount that is not a number', async () => {
+    await show(<OnboardingScreen onDone={jest.fn()} />);
+    await fireEvent.changeText(screen.getByLabelText('Rent a month, in rupees'), 'lots');
+    await press('Next');
+    expect(screen.getByText('Type a number, like 12000')).toBeOnTheScreen();
+    expect(screen.queryByText('What do you have today?')).toBeNull();
+  });
+
+  it("goes back a step, not out of the app, on the phone's Back button", async () => {
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    await show(<OnboardingScreen onDone={jest.fn()} />);
+    await press('Next');
+    const onBack = listen.mock.calls.at(-1)?.[1];
+    let handled: unknown;
+    await act(async () => {
+      handled = onBack?.({} as never);
+    });
+    expect(handled).toBe(true);
+    expect(screen.getByText("What can't you cut?")).toBeOnTheScreen();
+    listen.mockRestore();
+  });
+
+  it('lets you try again after a failed save', async () => {
+    const onDone = jest.fn();
+    mockSetSetting.mockRejectedValueOnce(new Error('disk full'));
+    await show(<OnboardingScreen onDone={onDone} />);
+    await press('Next');
+    await type(['5']);
+    await press('Finish');
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    await press('Finish');
+    expect(onDone).toHaveBeenCalled();
+  });
+});
+
+describe('Home', () => {
+  const home = () => <HomeScreen onSetUpEssentials={jest.fn()} onOpenRunway={jest.fn()} />;
+
+  it('asks for a balance before it can say how long your cash lasts', async () => {
+    await show(home());
+    expect(screen.getByText('Enter your cash and bank balance')).toBeOnTheScreen();
+  });
+
+  it('says how long the cash lasts, on the current month only', async () => {
+    mockSnapshots = [snapshot()];
+    await show(home());
+    expect(screen.getByText(/About 6 months on essentials alone/)).toBeOnTheScreen();
+    await press('Previous month');
+    expect(screen.queryByText(/on essentials alone/)).toBeNull();
+  });
+
+  it('asks you to update an old balance', async () => {
+    mockSnapshots = [snapshot({ date: addDays(today, -40) })];
+    await show(home());
+    expect(screen.getByText('Update your balance')).toBeOnTheScreen();
+  });
+});
+
+describe('Runway', () => {
+  it('shows cash below zero as below zero', async () => {
+    mockSnapshots = [snapshot({ amountPaise: 100_000 })];
+    mockEntries = [expense('fun', 600_000)];
+    await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
+    expect(screen.getByLabelText('minus 5000 rupees')).toBeOnTheScreen();
+  });
+
+  it('still asks for essentials when you are out of cash', async () => {
+    mockSnapshots = [snapshot({ amountPaise: 0 })];
+    mockCategories = [category('fun', 'Eating out')];
+    await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
+    expect(screen.getByLabelText('Choose essentials')).toBeOnTheScreen();
+    expect(screen.queryByText('Needed from cash')).toBeNull();
+  });
+
+  it('saves what you have today', async () => {
+    await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
+    await press('Enter balance');
+    await type(['9', 'Double zero']);
+    await press('Save balance');
+    expect(mockWrites.create).toHaveBeenCalledWith('cashSnapshots', {
+      date: today,
+      amountPaise: 90_000,
+      note: null,
+    });
+  });
+
+  it('sends you to essentials when none are set', async () => {
+    mockSnapshots = [snapshot()];
+    mockCategories = [category('fun', 'Eating out')];
+    const onSetUpEssentials = jest.fn();
+    await show(<RunwayScreen onSetUpEssentials={onSetUpEssentials} />);
+    await press('Choose essentials');
+    expect(onSetUpEssentials).toHaveBeenCalled();
+  });
+});
+
+describe('Essentials', () => {
+  it('counts an archived essential you paid this month, as Home does', async () => {
+    mockCategories = [
+      category('old', 'Old flat', {
+        isEssential: true,
+        archived: true,
+        monthlyBudgetPaise: 500_000,
+      }),
+      category('rent', 'Rent', { isEssential: true, monthlyBudgetPaise: 1_000_000 }),
+    ];
+    mockEntries = [expense('old', 500_000)];
+    await show(<EssentialsScreen />);
+    expect(screen.getByText('Old flat')).toBeOnTheScreen();
+    // The total: both of them.
+    expect(screen.getByLabelText('15000 rupees')).toBeOnTheScreen();
+  });
+
+  it('leaves out an archived essential you did not pay', async () => {
+    mockCategories = [category('old', 'Old flat', { isEssential: true, archived: true })];
+    await show(<EssentialsScreen />);
+    expect(screen.queryByText('Old flat')).toBeNull();
+  });
+
+  it('marks a category as essential', async () => {
+    await show(<EssentialsScreen />);
+    await press('Eating out');
+    expect(mockWrites.update).toHaveBeenCalledWith('categories', 'fun', { isEssential: true });
+  });
+
+  it('changes a budget', async () => {
+    await show(<EssentialsScreen />);
+    await fireEvent.press(screen.getByText('Rent'));
+    // The keypad starts from the old budget.
+    await press('Delete last digit');
+    await press('5');
+    await press('Save budget');
+    expect(mockWrites.update).toHaveBeenCalledWith('categories', 'rent', {
+      monthlyBudgetPaise: 1_000_500,
+    });
+  });
+});

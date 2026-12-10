@@ -43,6 +43,9 @@ function RootNavigator() {
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="entry/[id]" options={{ title: 'Edit entry' }} />
+          <Stack.Screen name="onboarding" options={{ title: 'Set up' }} />
+          <Stack.Screen name="essentials" options={{ title: 'Essentials' }} />
+          <Stack.Screen name="runway" options={{ title: 'Runway' }} />
           <Stack.Screen name="categories" options={{ title: 'Categories' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />

@@ -4,6 +4,7 @@ import {
   MAX_ENTRY_PAISE,
   MINUS,
   formatINR,
+  formatPercent,
   groupIndian,
   isValidEntryAmount,
   parseRupeesToPaise,
@@ -131,5 +132,13 @@ describe('isValidEntryAmount', () => {
 describe('parseRupeesToPaise limits', () => {
   it('rejects a number too large to hold exactly', () => {
     expect(parseRupeesToPaise('999999999999999999')).toBeNull();
+  });
+});
+
+describe('formatPercent', () => {
+  it('uses the same minus sign as amounts', () => {
+    expect(formatPercent(42)).toBe('42%');
+    expect(formatPercent(0)).toBe('0%');
+    expect(formatPercent(-10)).toBe('−10%');
   });
 });

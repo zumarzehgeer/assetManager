@@ -18,8 +18,10 @@ import {
   firstHistoryDateQuery,
   liabilitiesQuery,
   recurringRulesQuery,
+  settingQuery,
   toMonthlyNets,
 } from './queries';
+import type { SettingKey } from './settings';
 
 type LiveSource = Parameters<typeof useLiveQuery>[0];
 
@@ -44,6 +46,12 @@ export const useEntries = (month: Month) => useRows(entriesInMonthQuery(getDb(),
 
 export const useEntriesSince = (from: DateString) =>
   useRows(entriesSinceQuery(getDb(), from), from);
+
+/** `null` if it has never been set. */
+export function useSetting(key: SettingKey) {
+  const rows = useRows(settingQuery(getDb(), key), key);
+  return rows && (rows[0]?.value ?? null);
+}
 
 /** `null` if there is no such entry, or it was deleted. */
 export function useEntry(id: string) {
