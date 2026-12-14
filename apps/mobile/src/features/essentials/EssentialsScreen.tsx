@@ -29,6 +29,7 @@ import {
   Text,
   useAction,
   useToast,
+  Loading,
 } from '@/ui';
 
 import { canBeEssential } from './canBeEssential';
@@ -65,7 +66,13 @@ export function EssentialsScreen() {
     [categories, entries, month, firstHistoryDate],
   );
 
-  if (!categories || !cost) return <Screen>{null}</Screen>;
+  if (!categories || !cost) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
 
   const others = categories.filter((c) => canBeEssential(c) && !c.isEssential);
   const editing = cost.items.find((item) => item.id === editingId);

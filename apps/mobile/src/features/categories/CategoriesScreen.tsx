@@ -15,6 +15,8 @@ import {
   SectionHeader,
   SegmentedControl,
   useAction,
+  Loading,
+  Text,
 } from '@/ui';
 
 import { CategorySheet, type CategoryTarget } from './CategorySheet';
@@ -96,7 +98,13 @@ export function CategoriesScreen() {
             </View>
           ))}
         </Card>
-      ) : null}
+      ) : categories === undefined ? (
+        <Loading />
+      ) : (
+        <Text color="textMuted">
+          {kind === 'expense' ? 'No spending categories.' : 'No income categories.'} Add one below.
+        </Text>
+      )}
       <Button label="Add category" icon={Plus} variant="secondary" onPress={add} fullWidth />
 
       {archived.length > 0 ? (

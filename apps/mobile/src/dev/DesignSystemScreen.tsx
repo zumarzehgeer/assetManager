@@ -49,6 +49,7 @@ import {
   Text,
   TextField,
   useToast,
+  Loading,
 } from '@/ui';
 
 import { CoverageStack } from '@/features/home';
@@ -348,6 +349,11 @@ export function DesignSystemScreen() {
           />
           <Button label="Confirm dialog" variant="secondary" onPress={() => setDialogOpen(true)} />
         </Row>
+
+        <SectionHeader title="Loading" />
+        <Card>
+          <Loading />
+        </Card>
 
         <SectionHeader title="Empty state" />
         <Card>

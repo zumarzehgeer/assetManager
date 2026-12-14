@@ -2,11 +2,13 @@
 import {
   formatDay,
   isCounted,
+  scheduleFrom,
   signedPaise,
   sum,
   type DateString,
   type Entry,
   type EntryKind,
+  type EntryStatus,
   type Paise,
 } from '@asset-manager/core';
 import { CreditCard, Wallet, type LucideIcon } from 'lucide-react-native';
@@ -47,6 +49,7 @@ export interface Lookup {
     isActive: boolean;
     /** The day its balance was typed in. */
     balanceAsOf?: string;
+    endsOn?: string | null;
   }[];
 }
 
@@ -196,9 +199,41 @@ export function savedText(
   balanceAsOf: DateString | undefined,
   date: DateString,
   today: DateString,
+  done = 'saved',
 ): string {
-  if (balanceAsOf === undefined || date > balanceAsOf) return `${what} saved`;
+  if (balanceAsOf === undefined || date > balanceAsOf) return `${what} ${done}`;
   const day = formatDay(balanceAsOf, today);
   const inSentence = day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
-  return `${what} saved. The balance from ${inSentence} already includes it`;
+  return `${what} ${done}. The balance from ${inSentence} already includes it`;
+}
+
+/** What the list says about an entry that isn't counted yet, or ever. */
+export const STATUS_LABELS: Record<EntryStatus, string | null> = {
+  confirmed: null,
+  pending: 'To confirm',
+  skipped: 'Skipped, not counted',
+};
+
+/** "Repeat monthly": a rule that carries on from this entry. */
+export function ruleFromEntry(entry: ListedEntry, today: DateString) {
+  return {
+    kind: entry.kind,
+    amountPaise: entry.amountPaise,
+    categoryId: entry.categoryId,
+    assetId: entry.assetId,
+    liabilityId: entry.liabilityId,
+    note: entry.note,
+    frequency: 'monthly' as const,
+    ...scheduleFrom(entry.date, today),
+    isReliable: false,
+    isActive: true,
+  };
+}
+
+/** "on the 5th of each month". */
+export function dayText(day: number | 'last'): string {
+  if (day === 'last') return 'on the last day of each month';
+  const suffix =
+    day % 100 >= 11 && day % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][day % 10] ?? 'th');
+  return `on the ${day}${suffix} of each month`;
 }

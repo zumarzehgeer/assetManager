@@ -2,5 +2,20 @@
 export * from './EntriesScreen';
 export * from './EntryEditScreen';
 export * from './LogForm';
-export { savedText } from './model';
+export {
+  dayText,
+  describeEntry,
+  kindLabel,
+  KINDS,
+  linkedId,
+  linksFor,
+  moneyKind,
+  savedText,
+  targetsFor,
+  type ListedEntry,
+  type Lookup,
+  type Target,
+} from './model';
+export * from './TargetPicker';
+export { useLookup } from './useLookup';
 export { QuickAddSheet } from './QuickAddSheet';

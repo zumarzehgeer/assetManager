@@ -13,8 +13,6 @@ import {
 
 import { Card, ListRow, Screen, SectionHeader } from '@/ui';
 
-const COMING_SOON = 'Coming soon';
-
 export default function MoreScreen() {
   return (
     <Screen>
@@ -40,7 +38,13 @@ export default function MoreScreen() {
           chevron
           divider
         />
-        <ListRow icon={CalendarClock} title="Recurring" subtitle={COMING_SOON} divider />
+        <ListRow
+          icon={CalendarClock}
+          title="Recurring"
+          onPress={() => router.push('/recurring')}
+          chevron
+          divider
+        />
         <ListRow
           icon={Tags}
           title="Categories"
@@ -48,7 +52,12 @@ export default function MoreScreen() {
           chevron
           divider
         />
-        <ListRow icon={Settings} title="Settings" subtitle={COMING_SOON} />
+        <ListRow
+          icon={Settings}
+          title="Settings"
+          onPress={() => router.push('/settings')}
+          chevron
+        />
       </Card>
 
       {__DEV__ ? (

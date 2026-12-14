@@ -2,12 +2,14 @@ import {
   entryWindowStart,
   historyStartMonth,
   runway,
+  targetStopped,
   type DateString,
   type Runway,
 } from '@asset-manager/core';
 import { useMemo } from 'react';
 
 import {
+  useAssets,
   useCashSnapshots,
   useCategories,
   useEntriesSince,
@@ -22,6 +24,7 @@ export function useRunway(today: DateString): Runway | undefined {
   const categories = useCategories();
   const liabilities = useLiabilities();
   const rules = useRecurringRules();
+  const assets = useAssets();
   const firstDate = useFirstHistoryDate();
   const entries = useEntriesSince(
     entryWindowStart({
@@ -32,16 +35,18 @@ export function useRunway(today: DateString): Runway | undefined {
   );
 
   return useMemo(() => {
-    if (!snapshots || !categories || !liabilities || !rules || !entries) return undefined;
+    if (!snapshots || !categories || !liabilities || !rules || !assets || !entries)
+      return undefined;
     if (firstDate === undefined) return undefined;
     return runway({
       snapshots,
       categories,
       liabilities,
-      rules,
+      // Rent from a room you have deleted or marked inactive is no longer coming.
+      rules: rules.filter((r) => !targetStopped(r, assets, liabilities)),
       entries,
       historyStart: historyStartMonth(firstDate),
       today,
     });
-  }, [snapshots, categories, liabilities, rules, entries, firstDate, today]);
+  }, [snapshots, categories, liabilities, rules, assets, entries, firstDate, today]);
 }

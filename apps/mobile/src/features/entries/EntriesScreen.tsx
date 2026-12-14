@@ -7,7 +7,7 @@ import { ScrollView, SectionList, View } from 'react-native';
 import { useEntries } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
-import { Button, Chip, EmptyState, Money, MonthSwitcher, Text, TextField } from '@/ui';
+import { Button, Chip, EmptyState, Loading, Money, MonthSwitcher, Text, TextField } from '@/ui';
 
 import { EntryRow } from './EntryRow';
 import {
@@ -87,7 +87,9 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   );
 
   const loaded = entries !== undefined && lookup !== undefined;
-  const empty = !loaded ? null : entries.length === 0 ? (
+  const empty = !loaded ? (
+    <Loading />
+  ) : entries.length === 0 ? (
     <EmptyState
       icon={List}
       title={`Nothing in ${formatMonth(month)}`}
@@ -110,7 +112,7 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
       keyExtractor={(entry) => entry.id}
       // An element rather than a component, so typing in the search box keeps its focus.
       ListHeaderComponent={header}
-      ListEmptyComponent={empty ?? undefined}
+      ListEmptyComponent={empty}
       keyboardShouldPersistTaps="handled"
       renderSectionHeader={({ section }) => (
         <View

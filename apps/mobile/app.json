@@ -35,7 +35,9 @@
           }
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      ["expo-secure-store", { "configureAndroidBackup": false }],
+      "./plugins/withBackupRules"
     ],
     "experiments": {
       "typedRoutes": true

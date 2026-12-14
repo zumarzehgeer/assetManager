@@ -6,7 +6,17 @@ import { View } from 'react-native';
 
 import { useAssetMonthlyNets, useAssets, useEntriesSince } from '@/db';
 import { useToday } from '@/lib';
-import { Button, Card, EmptyState, ListRow, Money, Screen, SectionHeader, Text } from '@/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ListRow,
+  Money,
+  Screen,
+  SectionHeader,
+  Text,
+  Loading,
+} from '@/ui';
 
 import { ASSET_TYPE_LABELS, yieldText } from './model';
 
@@ -26,7 +36,13 @@ export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
     [assets, entries, today],
   );
 
-  if (!ranked || !nets) return <Screen>{null}</Screen>;
+  if (!ranked || !nets) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
 
   if (ranked.length === 0) {
     return (

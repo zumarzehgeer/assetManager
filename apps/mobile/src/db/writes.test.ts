@@ -5,7 +5,7 @@ import { categoriesQuery, entriesInMonthQuery, recurringRulesQuery } from './que
 import { entries } from './schema';
 import { OTHER_EXPENSE_CATEGORY_ID, seedCategories } from './seed';
 import { openTestDb } from './testing/testDb';
-import { createWrites, type NewValues } from './writes';
+import { addIfAbsent, createWrites, type NewValues } from './writes';
 
 async function setup() {
   const { db } = await openTestDb();
@@ -66,6 +66,33 @@ describe('writes', () => {
       updatedAt: '2026-12-07T10:00:02.000Z',
       dirty: true,
     });
+  });
+
+  // So runway counts it against a balance typed in while it was still waiting (F13).
+  it('counts a pending entry as logged when it is confirmed', async () => {
+    const { db, writes } = await setup();
+    const id = await writes.create('entries', { ...spend, status: 'pending' });
+    await writes.update('entries', id, { status: 'confirmed' });
+    await writes.update('entries', id, { note: 'paid' });
+    const [row] = await entriesInMonthQuery(db, '2026-12');
+    expect(row?.createdAt).toBe('2026-12-07T10:00:02.000Z');
+  });
+
+  it('does the same for a skipped entry that is confirmed after all', async () => {
+    const { db, writes } = await setup();
+    const id = await writes.create('entries', { ...spend, status: 'skipped' });
+    await writes.update('entries', id, { status: 'confirmed' });
+    const [row] = await entriesInMonthQuery(db, '2026-12');
+    expect(row?.createdAt).toBe('2026-12-07T10:00:02.000Z');
+  });
+
+  it('leaves a row that is already there when adding one with a fixed ID', async () => {
+    const { db, writes } = await setup();
+    const id = await writes.create('entries', { ...spend, status: 'skipped' });
+    const at = '2026-12-07T00:00:00.000Z';
+    const row = { ...spend, id, createdAt: at, updatedAt: at, deletedAt: null };
+    await addIfAbsent(db, 'entries', row);
+    expect(await db.select().from(entries)).toMatchObject([{ status: 'skipped' }]);
   });
 
   it('soft deletes, and can undo it', async () => {

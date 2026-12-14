@@ -33,6 +33,9 @@ features/                 one folder per feature: its screens, components and ho
   categories/             the categories screen and the icons you can pick
   assets/                 the ranked list, one asset's page and the form
   liabilities/            loans and EMIs: balances, payments and the form
+  recurring/              monthly rules, and confirming or skipping what is due
+  settings/               theme, app lock and the CSV export
+  lock/                   the app lock: PIN, fingerprint or face, hidden in recent apps
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
   migrations/             written by drizzle-kit; never edit by hand
@@ -40,6 +43,8 @@ db/                       the phone's database (SQLite through Drizzle)
   settings.ts             choices kept on this phone only, never synced
   queries.ts, hooks.ts    reads, and live data for screens
   seed.ts                 the starting categories, with fixed IDs
+  generate.ts             creates due repeating entries: pending, added once, never changed
+  exportRows.ts           every row, for the CSV export
 dev/                      development-only screens: Design system, Home preview, Database check
 shell/                    app-level wiring used only by the layouts: font files, navigation theme
 ui/                       the design system: generic, reusable, knows nothing about features
@@ -48,7 +53,7 @@ ui/                       the design system: generic, reusable, knows nothing ab
   money/                  Money, LedgerRow, AmountKeypad (and its pure keypad logic)
   display/                ListRow, StatTile, ProgressBar, Badge, Highlight
   overlays/               Sheet, ConfirmDialog, Toast
-  feedback/               EmptyState, ErrorScreen, useAction (one tap, one action)
+  feedback/               EmptyState, Loading, ErrorScreen, useAction (one tap, one action)
 theme/                    tokens, ThemeProvider, reduce-motion hook
 lib/                      small app-only helpers: today's date
 test/                     test helpers (renderWithTheme)
@@ -66,6 +71,7 @@ core/src/
   cashflow.ts     income, outgo, asset net
   essentials.ts   essential monthly cost, freedom ratio, which months count
   coverage.ts     asset income poured into essentials
+  recurring.ts    when a monthly entry falls due
   liabilities.ts  loan balances and monthly outgo
   runway.ts       how long the cash lasts
   assets.ts       yield, payback, ranking
@@ -136,7 +142,7 @@ import fails `npm run lint` and CI.
 ## Conventions
 
 - **Files:** components in `PascalCase.tsx`; logic in `camelCase.ts`. One component per file.
-- **Tests:** next to the code they test (`Money.tsx` and `Money.test.tsx`). The app uses Jest with React Native Testing Library; packages use Vitest.
+- **Tests:** next to the code they test (`Money.tsx` and `Money.test.tsx`). The app uses Jest with React Native Testing Library; packages use Vitest. End-to-end Maestro flows are in `apps/mobile/e2e/`, and Expo config plugins in `apps/mobile/plugins/`.
 - **Exports:** named exports everywhere, except route files, which expo-router requires to export a default.
 - **Money:** always integer paise (`Paise`). Convert at the edges with `parseRupeesToPaise` and `formatINR`.
 - **Path alias:** `@/` is `apps/mobile/src/`.

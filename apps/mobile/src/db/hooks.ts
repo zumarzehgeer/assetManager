@@ -19,6 +19,7 @@ import {
   liabilitiesQuery,
   linkedEntryQuery,
   liabilityPaymentsQuery,
+  pendingEntriesQuery,
   recurringRulesQuery,
   settingQuery,
   toMonthlyNets,
@@ -48,6 +49,8 @@ export const useEntries = (month: Month) => useRows(entriesInMonthQuery(getDb(),
 
 export const useEntriesSince = (from: DateString) =>
   useRows(entriesSinceQuery(getDb(), from), from);
+
+export const usePendingEntries = () => useRows(pendingEntriesQuery(getDb()));
 
 export const useLiabilityPayments = () => useRows(liabilityPaymentsQuery(getDb()));
 

@@ -13,6 +13,7 @@ import {
   EmptyState,
   Highlight,
   LedgerRow,
+  Loading,
   Money,
   Screen,
   SectionHeader,
@@ -39,7 +40,9 @@ export function RunwayScreen({ onSetUpEssentials }: RunwayScreenProps) {
 
   return (
     <Screen contentContainerStyle={{ gap: spacing.lg }}>
-      {result === undefined ? null : result.status === 'no-snapshot' ? (
+      {result === undefined ? (
+        <Loading />
+      ) : result.status === 'no-snapshot' ? (
         <EmptyState
           icon={Gauge}
           title="Enter your cash and bank balance"

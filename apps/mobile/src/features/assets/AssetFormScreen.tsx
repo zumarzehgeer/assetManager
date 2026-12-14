@@ -24,6 +24,7 @@ import {
   TextField,
   useAction,
   useToast,
+  Loading,
 } from '@/ui';
 
 import { ASSET_TYPE_LABELS, type AssetType } from './model';
@@ -41,7 +42,13 @@ type ExistingAsset = Pick<
 
 export function AssetFormScreen({ id, onDone }: AssetFormScreenProps) {
   const assets = useAssets();
-  if (!assets) return <Screen>{null}</Screen>;
+  if (!assets) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
   return <AssetForm existing={assets.find((a) => a.id === id)} onDone={onDone} />;
 }
 

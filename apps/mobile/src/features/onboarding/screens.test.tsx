@@ -24,6 +24,13 @@ const mockSetSetting = jest.fn(async () => {});
 let mockCategories: object[] = [];
 let mockEntries: object[] = [];
 let mockSnapshots: object[] = [];
+let mockRules: object[] = [];
+let mockAssets: object[] = [];
+
+jest.mock('@/features/lock', () => ({
+  useAppLock: () => ({ enabled: false }),
+  PinSetup: () => null,
+}));
 
 jest.mock('@/db', () => {
   const none: never[] = [];
@@ -36,7 +43,10 @@ jest.mock('@/db', () => {
     useCashSnapshots: () => mockSnapshots,
     useFirstHistoryDate: () => null,
     useLiabilities: () => none,
-    useRecurringRules: () => none,
+    useLiabilityPayments: () => none,
+    useAssets: () => mockAssets,
+    usePendingEntries: () => none,
+    useRecurringRules: () => mockRules,
   };
 });
 
@@ -86,6 +96,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockEntries = [];
   mockSnapshots = [];
+  mockRules = [];
+  mockAssets = [];
   mockCategories = [
     category('rent', 'Rent', { isEssential: true, monthlyBudgetPaise: 1_000_000 }),
     category('fun', 'Eating out'),
@@ -100,7 +112,8 @@ describe('Onboarding', () => {
     await press('Eating out');
     await press('Next');
     await type(['5', '0', 'Double zero']);
-    await press('Finish');
+    await press('Next');
+    await press('Skip the lock');
 
     expect(mockWrites.update).toHaveBeenCalledWith('categories', 'rent', {
       isEssential: true,
@@ -156,15 +169,18 @@ describe('Onboarding', () => {
     await show(<OnboardingScreen onDone={onDone} />);
     await press('Next');
     await type(['5']);
-    await press('Finish');
+    await press('Next');
+    await press('Skip the lock');
     expect(screen.getByRole('alert')).toBeOnTheScreen();
-    await press('Finish');
+    await press('Skip the lock');
     expect(onDone).toHaveBeenCalled();
   });
 });
 
 describe('Home', () => {
-  const home = () => <HomeScreen onSetUpEssentials={jest.fn()} onOpenRunway={jest.fn()} />;
+  const home = () => (
+    <HomeScreen onSetUpEssentials={jest.fn()} onOpenEntry={jest.fn()} onOpenRunway={jest.fn()} />
+  );
 
   it('asks for a balance before it can say how long your cash lasts', async () => {
     await show(home());
@@ -200,6 +216,43 @@ describe('Runway', () => {
     await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
     expect(screen.getByLabelText('Choose essentials')).toBeOnTheScreen();
     expect(screen.queryByText('Needed from cash')).toBeNull();
+  });
+
+  it('stops counting reliable income from an asset you marked inactive', async () => {
+    mockSnapshots = [snapshot()];
+    mockRules = [
+      {
+        kind: 'income',
+        amountPaise: 2_000_000,
+        isReliable: true,
+        isActive: true,
+        startDate: today,
+        deletedAt: null,
+        assetId: 'room',
+        liabilityId: null,
+      },
+    ];
+    mockAssets = [{ id: 'room', isActive: false }];
+    await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
+    expect(screen.queryByText('Not running down')).toBeNull();
+  });
+
+  it('stops counting reliable income from an asset you deleted', async () => {
+    mockSnapshots = [snapshot()];
+    mockRules = [
+      {
+        kind: 'income',
+        amountPaise: 2_000_000,
+        isReliable: true,
+        isActive: true,
+        startDate: today,
+        deletedAt: null,
+        assetId: 'gone',
+        liabilityId: null,
+      },
+    ];
+    await show(<RunwayScreen onSetUpEssentials={jest.fn()} />);
+    expect(screen.queryByText('Not running down')).toBeNull();
   });
 
   it('saves what you have today', async () => {

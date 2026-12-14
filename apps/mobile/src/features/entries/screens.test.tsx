@@ -38,6 +38,7 @@ jest.mock('@/db', () => {
     getWrites: () => mockWrites,
     useCategories: () => categories,
     useAssets: () => none,
+    useRecurringRules: () => none,
     useLiabilities: () => mockLoans,
     useLiabilityPayments: () =>
       mockEntries.filter((e) => (e as { liabilityId: string }).liabilityId),
@@ -332,5 +333,75 @@ describe('Quick add, paying a loan', () => {
     expect(
       screen.getByText(/EMI saved\. The balance from today already includes it/),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('Repeating entries', () => {
+  it('leaves skipped and pending entries out of the last entries', async () => {
+    mockEntries = [entry({ status: 'skipped' })];
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    expect(screen.queryByText('Last entries')).toBeNull();
+  });
+
+  const edit = () => <EntryEditScreen id="e1" onDone={jest.fn()} />;
+
+  it('confirms a pending entry by saving it', async () => {
+    mockEntries = [entry({ status: 'pending' })];
+    await show(edit());
+    expect(screen.queryByLabelText('Repeat monthly')).toBeNull();
+    await press('Save and confirm');
+    expect(mockWrites.update).toHaveBeenCalledWith(
+      'entries',
+      'e1',
+      expect.objectContaining({ status: 'confirmed' }),
+    );
+  });
+
+  it('does not count a skipped entry just because you edit it', async () => {
+    mockEntries = [entry({ status: 'skipped' })];
+    await show(edit());
+    await press('Save entry');
+    expect(mockWrites.update).toHaveBeenCalledWith(
+      'entries',
+      'e1',
+      expect.not.objectContaining({ status: expect.anything() }),
+    );
+  });
+
+  it('counts a skipped entry when you say so', async () => {
+    mockEntries = [entry({ status: 'skipped' })];
+    await show(edit());
+    await press('Save and confirm');
+    expect(mockWrites.update).toHaveBeenCalledWith(
+      'entries',
+      'e1',
+      expect.objectContaining({ status: 'confirmed' }),
+    );
+  });
+
+  it('says an entry was confirmed when that is what you asked for', async () => {
+    mockEntries = [entry({ status: 'pending' })];
+    await show(edit());
+    await press('Save and confirm');
+    expect(screen.getByText('Entry confirmed')).toBeOnTheScreen();
+  });
+
+  it('makes a rule from an entry, and links the two', async () => {
+    mockEntries = [entry({ recurringRuleId: null })];
+    await show(edit());
+    await press('Repeat monthly');
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'recurringRules',
+      expect.objectContaining({ amountPaise: 45_050, categoryId: 'food', note: 'Milk' }),
+    );
+    expect(mockWrites.update).toHaveBeenCalledWith('entries', 'e1', {
+      recurringRuleId: 'new-id',
+    });
+  });
+
+  it('marks a pending entry in the list, without counting it', async () => {
+    mockEntries = [entry({ status: 'pending' })];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.getByText('To confirm: Milk')).toBeOnTheScreen();
   });
 });

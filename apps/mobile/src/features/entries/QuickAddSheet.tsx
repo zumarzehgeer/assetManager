@@ -2,7 +2,13 @@
  * Quick add (plan section 10): type an amount, tap what it was for, done. Two actions, with
  * Undo instead of a confirmation.
  */
-import { addDays, formatDay, parseRupeesToPaise, type EntryKind } from '@asset-manager/core';
+import {
+  addDays,
+  isCounted,
+  formatDay,
+  parseRupeesToPaise,
+  type EntryKind,
+} from '@asset-manager/core';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -93,6 +99,8 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
     );
   };
 
+  // Not what is still to be confirmed, or was skipped: that money hasn't moved.
+  const last = (recent ?? []).filter(isCounted).slice(0, LAST_SHOWN);
   const targets = lookup ? recentFirst(targetsFor(kind, lookup), recent ?? []) : [];
 
   return (
@@ -121,12 +129,12 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
       <TextField label="Note (optional)" value={note} onChangeText={setNote} maxLength={500} />
       <DateField value={date} today={today} onChange={setDate} />
       {lookup ? <TargetPicker key={kind} kind={kind} targets={targets} onPick={save} /> : null}
-      {lookup && recent && recent.length > 0 ? (
+      {lookup && last.length > 0 ? (
         <View>
           <Text variant="label" color="textMuted">
             Last entries
           </Text>
-          {recent.slice(0, LAST_SHOWN).map((e) => (
+          {last.map((e) => (
             <LedgerRow
               key={e.id}
               label={describeEntry(e, lookup).title}

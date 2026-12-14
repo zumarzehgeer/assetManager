@@ -10,6 +10,7 @@ import {
   isValidEntryAmount,
   parseRupeesToPaise,
   spokenINR,
+  rupeesDecimal,
 } from './money';
 
 describe('groupIndian', () => {
@@ -150,5 +151,11 @@ describe('parseAmount', () => {
     expect(parseAmount('12,000')).toBe(1_200_000);
     expect(parseAmount('twelve')).toBeUndefined();
     expect(parseAmount('9999999999')).toBeUndefined();
+  });
+});
+
+describe('rupeesDecimal', () => {
+  it('writes two decimals, with no grouping', () => {
+    expect([0, 5, 123_450, -100].map(rupeesDecimal)).toEqual(['0.00', '0.05', '1234.50', '-1.00']);
   });
 });

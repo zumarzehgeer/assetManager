@@ -10,6 +10,7 @@ import {
   type Target,
   type Lookup,
   spendingByCategory,
+  dayText,
 } from './model';
 
 const category = (id: string, over: Partial<Lookup['categories'][number]> = {}) => ({
@@ -171,5 +172,23 @@ describe('spendingByCategory', () => {
       { key: 'gone', label: 'Unknown category', values: [500, 0] },
       { key: 'food', label: 'Groceries', values: [150, 70] },
     ]);
+  });
+});
+
+describe('dayText', () => {
+  it('writes the day as you would say it', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map((d) => dayText(d).split(' ')[2])).toEqual([
+      '1st',
+      '2nd',
+      '3rd',
+      '4th',
+      '11th',
+      '12th',
+      '13th',
+      '21st',
+      '22nd',
+      '23rd',
+    ]);
+    expect(dayText('last')).toBe('on the last day of each month');
   });
 });

@@ -34,7 +34,8 @@ with one job, so the colour tells you what kind of number you are looking at:
 
 Blue against red-orange is also the pair that stays distinct for the most common colour-vision
 deficiencies (red-green), which green-for-income, red-for-spending does not. Colour is still never
-the only signal: amounts always carry `+` or `−`, and estimates carry a `≈` sign (Android cannot draw dotted text underlines).
+the only signal: amounts of money moving carry `+` or `−` (an entry still to be confirmed, or
+skipped, has neither and says so), and estimates carry a `≈` sign (Android cannot draw dotted text underlines).
 
 ### The one bold element: the coverage stack
 
@@ -194,6 +195,7 @@ Screen side margin is `lg` (16). Space between sections is `xxl` (32).
 | `Sheet`                                 | Drag the handle down, tap outside or press Back to close. At most 92% of the screen high                                                                                                        |
 | `ConfirmDialog`, `Toast`                | Toast is ink-on-paper inverted, with an Undo action in the soft accent. It sits above the + button, never on it                                                                                 |
 | `Badge`                                 | Outlined; never filled with red                                                                                                                                                                 |
+| `Loading`                               | A spinner, only if a read takes long enough to notice                                                                                                                                           |
 | `EmptyState`, `ErrorScreen`             | An instruction, not a mood                                                                                                                                                                      |
 
 Icons: Lucide, 1.75 stroke, 20 px in rows, 22 px in the tab bar.

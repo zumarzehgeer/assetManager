@@ -1,6 +1,6 @@
 /**
- * First run (plan section 10): what you can't cut, then what you have. Both are optional.
- * The app-lock step arrives with the app lock (F48).
+ * First run (plan section 10): what you can't cut, what you have, then whether to lock the
+ * app. All are optional.
  */
 import { parseAmount, type Paise } from '@asset-manager/core';
 import { useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { BackHandler, View } from 'react-native';
 
 import { getWrites, ONBOARDING_DONE, setSetting, useCategories } from '@/db';
 import { canBeEssential } from '@/features/essentials';
+import { PinSetup, useAppLock } from '@/features/lock';
 import { saveBalance } from '@/features/runway';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
@@ -34,7 +35,10 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
   const { colors, spacing } = useTheme();
   const today = useToday();
   const categories = useCategories();
-  const [step, setStep] = useState<'essentials' | 'balance'>('essentials');
+  const [step, setStep] = useState<'essentials' | 'balance' | 'lock'>('essentials');
+  /** Null if you skipped it. */
+  const [balance, setBalance] = useState<Paise | null>(null);
+  const lock = useAppLock();
   /** Only what you've changed; the rest shows the category as it is. */
   const [choices, setChoices] = useState<ReadonlyMap<string, Choice>>(new Map());
   const [checked, setChecked] = useState(false);
@@ -43,9 +47,9 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
 
   // The steps are one screen, so without this the phone's Back button would leave the app.
   useEffect(() => {
-    if (step !== 'balance') return;
+    if (step === 'essentials') return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      setStep('essentials');
+      setStep(step === 'lock' ? 'balance' : 'essentials');
       return true;
     });
     return () => subscription.remove();
@@ -60,8 +64,13 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
   const choose = (id: string, choice: Choice) => setChoices((all) => new Map(all).set(id, choice));
   const isBad = (choice: Choice) => choice.essential && parseAmount(choice.amount) === undefined;
 
-  /** Saves everything chosen; `balance` is null if you skipped it. */
-  const finish = async (balance: Paise | null) => {
+  const toLock = (chosen: Paise | null) => {
+    setBalance(chosen);
+    setStep('lock');
+  };
+
+  /** Saves everything chosen. */
+  const finish = async () => {
     for (const { id, changes } of categoryChanges(offered, choices)) {
       await getWrites().update('categories', id, changes);
     }
@@ -82,19 +91,42 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
     </Text>
   ) : null;
 
+  if (step === 'lock') {
+    return (
+      <Screen
+        key="lock"
+        contentContainerStyle={{ gap: spacing.lg }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text variant="title">Lock the app?</Text>
+        {lock.enabled ? (
+          <Text color="textMuted">The app lock is on.</Text>
+        ) : (
+          <PinSetup onDone={() => void run(finish)} />
+        )}
+        {problem}
+        <Button
+          label={lock.enabled ? 'Finish' : 'Skip the lock'}
+          variant="ghost"
+          onPress={() => void run(finish)}
+          fullWidth
+        />
+        <Button label="Back" variant="ghost" onPress={() => setStep('balance')} fullWidth />
+      </Screen>
+    );
+  }
+
   if (step === 'balance') {
     return (
       <Screen key="balance" contentContainerStyle={{ gap: spacing.lg }}>
         <Text variant="title">What do you have today?</Text>
         <Text color="textMuted">Cash and bank together. It shows how long your money lasts.</Text>
-        <AmountForm saveLabel="Finish" onSave={finish} />
-        {problem}
-        <Button
-          label="Skip for now"
-          variant="ghost"
-          onPress={() => void run(() => finish(null))}
-          fullWidth
+        <AmountForm
+          initialPaise={balance}
+          saveLabel="Next"
+          onSave={async (paise) => toLock(paise)}
         />
+        <Button label="Skip for now" variant="ghost" onPress={() => toLock(null)} fullWidth />
         <Button label="Back" variant="ghost" onPress={() => setStep('essentials')} fullWidth />
       </Screen>
     );

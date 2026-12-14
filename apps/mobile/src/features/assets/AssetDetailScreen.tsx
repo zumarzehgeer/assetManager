@@ -23,6 +23,7 @@ import {
   Text,
   useAction,
   useToast,
+  Loading,
 } from '@/ui';
 
 import { ASSET_TYPE_LABELS, describePayback, monthlyRows, yieldText } from './model';
@@ -168,7 +169,9 @@ export function AssetDetailScreen({ id, onEdit, onGone }: AssetDetailScreenProps
             />
           ) : null}
         </>
-      ) : null}
+      ) : (
+        <Loading />
+      )}
 
       <Sheet
         visible={adding !== null}

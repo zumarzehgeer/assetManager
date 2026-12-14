@@ -1,0 +1,16 @@
+# Quick add, then Home's totals update (plan Phase 4d).
+#
+# WARNING: this wipes the app's data. Run it on an emulator, never on a phone you log on.
+#   maestro test -e APP_ID=com.zumarzehgeer.assetmanager apps/mobile/e2e/quick-add.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Skip setup'
+- assertVisible: 'Money out'
+- tapOn: 'Add entry'
+- tapOn: '4'
+- tapOn: '5'
+- tapOn: '0'
+- tapOn: 'Groceries'
+- assertVisible: 'minus 450 rupees'
