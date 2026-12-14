@@ -17,6 +17,7 @@ import { MIN_TOUCH, useTheme } from '@/theme';
 
 import { Chip } from './Chip';
 import { MonthSwitcher } from './MonthSwitcher';
+import { YearStepper } from './YearStepper';
 import { Text } from '../primitives/Text';
 
 export interface DateFieldProps {
@@ -84,6 +85,15 @@ function Calendar({
 
   return (
     <View>
+      <YearStepper
+        year={month.slice(0, 4)}
+        onPrevious={() => onMonth(addMonths(month, -12))}
+        onNext={() => {
+          const next = addMonths(month, 12);
+          onMonth(next > monthOf(today) ? monthOf(today) : next);
+        }}
+        nextDisabled={month.slice(0, 4) >= today.slice(0, 4)}
+      />
       <MonthSwitcher
         label={formatMonth(month)}
         onPrevious={() => onMonth(addMonths(month, -1))}

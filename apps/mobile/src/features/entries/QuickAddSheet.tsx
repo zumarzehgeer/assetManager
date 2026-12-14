@@ -6,11 +6,10 @@ import { addDays, formatDay, parseRupeesToPaise, type EntryKind } from '@asset-m
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { getWrites, useEntriesSince } from '@/db';
+import { useEntriesSince } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
-  ACTION_FAILED,
   AmountKeypad,
   DateField,
   LedgerRow,
@@ -21,7 +20,6 @@ import {
   Text,
   TextField,
   useAction,
-  useToast,
 } from '@/ui';
 
 import {
@@ -31,10 +29,12 @@ import {
   linksFor,
   moneyKind,
   recentFirst,
+  savedText,
   targetsFor,
 } from './model';
 import type { Target } from './model';
 import { TargetPicker } from './TargetPicker';
+import { useAddEntry } from './useAddEntry';
 import { useLookup } from './useLookup';
 
 /** How far back "recently used" looks. */
@@ -57,7 +57,7 @@ export function QuickAddSheet({ visible, onClose }: QuickAddSheetProps) {
 
 export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
   const { spacing } = useTheme();
-  const toast = useToast();
+  const add = useAddEntry();
   const today = useToday();
   const lookup = useLookup();
   const recent = useEntriesSince(addDays(today, -RECENT_DAYS));
@@ -71,26 +71,26 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
   const save = (target: Target) => {
     const amountPaise = parseRupeesToPaise(amount);
     if (!amountPaise) return setProblem('Type an amount first.');
-    void run(async () => {
-      const id = await getWrites().create('entries', {
-        ...linksFor(target),
-        kind,
-        amountPaise,
-        date,
-        status: 'confirmed',
-        recurringRuleId: null,
-        note: note.trim() || null,
-      });
-      onSaved();
-      toast.show({
-        message: `${kindLabel(kind)} saved`,
-        actionLabel: 'Undo',
-        onAction: () =>
-          void getWrites()
-            .remove('entries', id)
-            .catch(() => toast.show({ message: ACTION_FAILED })),
-      });
-    });
+    void run(() =>
+      add(
+        {
+          ...linksFor(target),
+          kind,
+          amountPaise,
+          date,
+          status: 'confirmed',
+          recurringRuleId: null,
+          note: note.trim() || null,
+        },
+        savedText(
+          kindLabel(kind),
+          lookup?.liabilities.find((l) => l.id === linksFor(target).liabilityId)?.balanceAsOf,
+          date,
+          today,
+        ),
+        onSaved,
+      ),
+    );
   };
 
   const targets = lookup ? recentFirst(targetsFor(kind, lookup), recent ?? []) : [];

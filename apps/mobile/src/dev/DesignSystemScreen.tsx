@@ -21,6 +21,7 @@ import { colors as palette, typography, useTheme, type ThemePreference } from '@
 import {
   AmountKeypad,
   Badge,
+  BarCompare,
   Button,
   Card,
   CategoryGrid,
@@ -35,6 +36,7 @@ import {
   LedgerRow,
   ListRow,
   Money,
+  MonthField,
   MonthSwitcher,
   ProgressBar,
   Screen,
@@ -87,6 +89,7 @@ export function DesignSystemScreen() {
   const [monthsBack, setMonthsBack] = useState(0);
   const [note, setNote] = useState('');
   const [date, setDate] = useState('2026-12-10');
+  const [lastMonth, setLastMonth] = useState('2030-03');
   const [lock, setLock] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -154,6 +157,21 @@ export function DesignSystemScreen() {
 
         <SectionHeader title="Date" />
         <DateField value={date} today="2026-12-10" onChange={setDate} />
+
+        <SectionHeader title="Month of any year" />
+        <MonthField value={lastMonth} onChange={setLastMonth} />
+
+        <SectionHeader title="Bars compared" />
+        <BarCompare
+          series={[
+            { name: 'December', tone: 'negative', flow: 'out' },
+            { name: 'November', tone: 'pencil', flow: 'out' },
+          ]}
+          rows={[
+            { key: 'rent', label: 'Rent', values: [1_200_000, 1_200_000] },
+            { key: 'food', label: 'Groceries', values: [640_000, 712_000] },
+          ]}
+        />
 
         <SectionHeader title="Swipe to delete" />
         <Card flush>

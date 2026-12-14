@@ -26,7 +26,13 @@ export default function MoreScreen() {
           chevron
           divider
         />
-        <ListRow icon={Landmark} title="Liabilities" subtitle={COMING_SOON} divider />
+        <ListRow
+          icon={Landmark}
+          title="Liabilities"
+          onPress={() => router.push('/liabilities')}
+          chevron
+          divider
+        />
         <ListRow
           icon={Gauge}
           title="Runway"

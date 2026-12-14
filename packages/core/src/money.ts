@@ -110,3 +110,10 @@ export function parseRupeesToPaise(input: string): Paise | null {
   const paise = Number(whole || '0') * PAISE_PER_RUPEE + Number(fraction.padEnd(2, '0'));
   return Number.isSafeInteger(paise) ? paise : null;
 }
+
+/** An amount typed into a text box: `null` if empty, `undefined` if it isn't an amount. */
+export function parseAmount(text: string): Paise | null | undefined {
+  if (text.trim() === '') return null;
+  const paise = parseRupeesToPaise(text);
+  return paise === null || paise > MAX_ENTRY_PAISE ? undefined : paise;
+}

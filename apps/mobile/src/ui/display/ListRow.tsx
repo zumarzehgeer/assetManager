@@ -9,6 +9,8 @@ import { Text } from '../primitives/Text';
 export interface ListRowProps {
   title: string;
   subtitle?: string;
+  /** How many lines the subtitle may take; one unless it holds figures that must not be cut. */
+  subtitleLines?: number;
   icon?: LucideIcon;
   /** Right-hand content, usually <Money />. */
   trailing?: ReactNode;
@@ -25,6 +27,7 @@ export interface ListRowProps {
 export function ListRow({
   title,
   subtitle,
+  subtitleLines = 1,
   icon: Icon,
   trailing,
   onPress,
@@ -74,7 +77,7 @@ export function ListRow({
       <View style={{ flex: 1, gap: 2 }}>
         <Text numberOfLines={1}>{title}</Text>
         {subtitle ? (
-          <Text variant="caption" color="textMuted" numberOfLines={1}>
+          <Text variant="caption" color="textMuted" numberOfLines={subtitleLines}>
             {subtitle}
           </Text>
         ) : null}

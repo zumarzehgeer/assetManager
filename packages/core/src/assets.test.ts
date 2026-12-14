@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { annualYield, assetMonthlyNets, payback, rankAssets } from './assets';
+import { annualYield, assetMonthlyNets, payback, rankAssets, rankingStart } from './assets';
 import { addMonths } from './dates';
 import { ASSET_PURCHASES_CATEGORY_ID, type Entry } from './model';
 import { asset, assetCost, assetIncome, expense, rs } from './testing/fixtures';
@@ -134,5 +134,12 @@ describe('rankAssets', () => {
       ['a', 0],
       ['b', 0],
     ]);
+  });
+});
+
+describe('rankingStart', () => {
+  it('reaches back 12 complete months', () => {
+    expect(rankingStart('2026-12-15')).toBe('2025-12-01');
+    expect(rankingStart('2027-01-01')).toBe('2026-01-01');
   });
 });

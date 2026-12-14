@@ -46,6 +46,10 @@ function RootNavigator() {
           <Stack.Screen name="onboarding" options={{ title: 'Set up' }} />
           <Stack.Screen name="essentials" options={{ title: 'Essentials' }} />
           <Stack.Screen name="runway" options={{ title: 'Runway' }} />
+          <Stack.Screen name="asset/[id]" options={{ title: 'Asset' }} />
+          <Stack.Screen name="asset-form" options={{ title: 'Asset' }} />
+          <Stack.Screen name="liabilities" options={{ title: 'Liabilities' }} />
+          <Stack.Screen name="liability-form" options={{ title: 'Loan' }} />
           <Stack.Screen name="categories" options={{ title: 'Categories' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />

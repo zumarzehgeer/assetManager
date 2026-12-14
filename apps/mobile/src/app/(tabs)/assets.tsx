@@ -1,15 +1,12 @@
-import { Wallet } from 'lucide-react-native';
+import { router } from 'expo-router';
 
-import { EmptyState, Screen } from '@/ui';
+import { AssetsScreen } from '@/features/assets';
 
-export default function AssetsScreen() {
+export default function AssetsRoute() {
   return (
-    <Screen>
-      <EmptyState
-        icon={Wallet}
-        title="No assets yet"
-        message="Add what earns you money (a rented room, a fixed deposit, a freelance client) to see which ones pay."
-      />
-    </Screen>
+    <AssetsScreen
+      onAdd={() => router.push('/asset-form')}
+      onOpen={(id) => router.push({ pathname: '/asset/[id]', params: { id } })}
+    />
   );
 }

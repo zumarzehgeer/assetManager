@@ -31,6 +31,8 @@ features/                 one folder per feature: its screens, components and ho
   onboarding/             first run: essentials and a starting balance
   entries/                Quick add, the entries list, editing one; model.ts holds the logic
   categories/             the categories screen and the icons you can pick
+  assets/                 the ranked list, one asset's page and the form
+  liabilities/            loans and EMIs: balances, payments and the form
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
   migrations/             written by drizzle-kit; never edit by hand

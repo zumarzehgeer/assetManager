@@ -20,7 +20,7 @@ import {
   useToast,
 } from '@/ui';
 
-import { KINDS, linkedId, linksFor, targetsFor } from './model';
+import { KINDS, linkedId, linksFor, savedText, targetsFor } from './model';
 import type { ListedEntry, Lookup } from './model';
 import { TargetPicker } from './TargetPicker';
 import { useDeleteEntry } from './useDeleteEntry';
@@ -94,7 +94,9 @@ function EditForm({
         note: note.trim() || null,
       });
       onDone();
-      toast.show({ message: 'Entry saved' });
+      const loanId = target ? linksFor(target).liabilityId : entry.liabilityId;
+      const loan = lookup.liabilities.find((l) => l.id === loanId);
+      toast.show({ message: savedText('Entry', loan?.balanceAsOf, date, today) });
     });
   };
 

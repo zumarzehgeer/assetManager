@@ -21,6 +21,7 @@ const mockWrites = {
   restore: jest.fn(async () => {}),
 };
 let mockEntries: object[] = [];
+let mockLoans: object[] = [];
 
 jest.mock('@/db', () => {
   const category = (id: string, name: string) => ({
@@ -37,7 +38,9 @@ jest.mock('@/db', () => {
     getWrites: () => mockWrites,
     useCategories: () => categories,
     useAssets: () => none,
-    useLiabilities: () => none,
+    useLiabilities: () => mockLoans,
+    useLiabilityPayments: () =>
+      mockEntries.filter((e) => (e as { liabilityId: string }).liabilityId),
     useEntries: () => mockEntries,
     useEntriesSince: () => mockEntries,
     useEntry: (id: string) => mockEntries.find((e) => (e as { id: string }).id === id) ?? null,
@@ -69,6 +72,7 @@ async function type(keys: string[]) {
 beforeEach(() => {
   jest.clearAllMocks();
   mockEntries = [];
+  mockLoans = [];
 });
 
 const never = () => new Promise<never>(() => {});
@@ -288,5 +292,45 @@ describe('Edit entry', () => {
   it('says so if the entry is gone', async () => {
     await show(<EntryEditScreen id="missing" onDone={jest.fn()} />);
     expect(screen.getByText('This entry was deleted')).toBeOnTheScreen();
+  });
+});
+
+describe('Quick add, paying a loan', () => {
+  const loan = (over: object = {}) => ({
+    id: 'bike',
+    name: 'Bike loan',
+    monthlyPaymentPaise: 450_000,
+    balancePaise: 9_000_000,
+    balanceAsOf: addDays(today, -30),
+    endsOn: null,
+    isActive: true,
+    deletedAt: null,
+    ...over,
+  });
+  const openEmi = async () => {
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await press('EMI');
+    await type(['5']);
+  };
+
+  it('does not offer a loan that is paid off or has ended', async () => {
+    mockLoans = [
+      loan({ id: 'paid', name: 'Paid loan', balancePaise: 0 }),
+      loan({ id: 'over', name: 'Ended loan', endsOn: addDays(today, -1) }),
+      loan(),
+    ];
+    await openEmi();
+    expect(screen.getByLabelText('Bike loan')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Paid loan')).toBeNull();
+    expect(screen.queryByLabelText('Ended loan')).toBeNull();
+  });
+
+  it('says so when the balance you typed already includes the payment', async () => {
+    mockLoans = [loan({ balanceAsOf: today })];
+    await openEmi();
+    await press('Bike loan');
+    expect(
+      screen.getByText(/EMI saved\. The balance from today already includes it/),
+    ).toBeOnTheScreen();
   });
 });

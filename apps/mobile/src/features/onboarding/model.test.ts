@@ -1,4 +1,4 @@
-import { categoryChanges, parseAmount } from './model';
+import { categoryChanges } from './model';
 
 const category = (id: string, over: object = {}) => ({
   id,
@@ -9,15 +9,6 @@ const category = (id: string, over: object = {}) => ({
   archived: false,
   deletedAt: null,
   ...over,
-});
-
-describe('parseAmount', () => {
-  it('tells nothing typed apart from nonsense', () => {
-    expect(parseAmount('  ')).toBeNull();
-    expect(parseAmount('12,000')).toBe(1_200_000);
-    expect(parseAmount('twelve')).toBeUndefined();
-    expect(parseAmount('9999999999')).toBeUndefined();
-  });
 });
 
 describe('categoryChanges', () => {

@@ -1,22 +1,10 @@
 /** What the first-run choices change, kept apart from how the screen looks. */
-import {
-  MAX_ENTRY_PAISE,
-  parseRupeesToPaise,
-  type Category,
-  type Paise,
-} from '@asset-manager/core';
+import { parseAmount, type Category, type Paise } from '@asset-manager/core';
 
 export interface Choice {
   essential: boolean;
   /** The monthly amount as typed; may be empty. */
   amount: string;
-}
-
-/** `null` for nothing typed, `undefined` for something that isn't an amount. */
-export function parseAmount(text: string): Paise | null | undefined {
-  if (text.trim() === '') return null;
-  const paise = parseRupeesToPaise(text);
-  return paise === null || paise > MAX_ENTRY_PAISE ? undefined : paise;
 }
 
 export interface CategoryChange {
