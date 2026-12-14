@@ -20,6 +20,7 @@ import {
   Sheet,
   Text,
   useToast,
+  Loading,
 } from '@/ui';
 
 import { summarise, termsText } from './model';
@@ -44,7 +45,13 @@ export function LiabilitiesScreen({ onAdd, onEdit }: LiabilitiesScreenProps) {
     [loans, entries, today],
   );
 
-  if (!loans || !entries || !summaries) return <Screen>{null}</Screen>;
+  if (!loans || !entries || !summaries) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
 
   const active = summaries.filter((s) => s.finished === null);
   const finished = summaries.filter((s) => s.finished !== null);

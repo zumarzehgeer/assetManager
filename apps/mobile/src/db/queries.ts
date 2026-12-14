@@ -38,6 +38,29 @@ export const recurringRulesQuery = (db: Db) =>
     .where(isNull(recurringRules.deletedAt))
     .orderBy(asc(recurringRules.createdAt));
 
+/** Repeating entries waiting to be confirmed or skipped, oldest first. */
+export const pendingEntriesQuery = (db: Db) =>
+  db
+    .select()
+    .from(entries)
+    .where(and(isNull(entries.deletedAt), eq(entries.status, 'pending')))
+    .orderBy(asc(entries.date), asc(entries.createdAt));
+
+/** What a rule has already created or been linked to, deleted ones included. */
+export const ruleEntriesQuery = (db: Db, ruleId: string) =>
+  db
+    .select({ id: entries.id, date: entries.date })
+    .from(entries)
+    .where(eq(entries.recurringRuleId, ruleId));
+
+/** Every entry ever, oldest first. */
+export const allEntriesQuery = (db: Db) =>
+  db
+    .select()
+    .from(entries)
+    .where(isNull(entries.deletedAt))
+    .orderBy(asc(entries.date), asc(entries.createdAt));
+
 /** Newest first. */
 export const cashSnapshotsQuery = (db: Db) =>
   db

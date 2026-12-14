@@ -46,7 +46,8 @@ export function Button({
     <Pressable
       {...rest}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      // The visible words, unless a row of like buttons needs telling apart.
+      accessibilityLabel={rest.accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       style={({ pressed }) => [

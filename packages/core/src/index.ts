@@ -7,5 +7,6 @@ export * from './essentials';
 export * from './liabilities';
 export * from './model';
 export * from './money';
+export * from './recurring';
 export * from './runway';
 export * from './window';

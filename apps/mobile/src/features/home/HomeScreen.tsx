@@ -15,10 +15,11 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { useCategories, useEntriesSince, useFirstHistoryDate } from '@/db';
+import { PendingEntries } from '@/features/recurring';
 import { describeRunway, useRunway } from '@/features/runway';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
-import { Card, Highlight, LedgerRow, Money, MonthSwitcher, Screen, Text } from '@/ui';
+import { Card, Highlight, LedgerRow, Loading, Money, MonthSwitcher, Screen, Text } from '@/ui';
 
 import { CoverageStack } from './CoverageStack';
 import { homeEntriesFrom, homeNumbers } from './model';
@@ -26,9 +27,10 @@ import { homeEntriesFrom, homeNumbers } from './model';
 export interface HomeScreenProps {
   onSetUpEssentials: () => void;
   onOpenRunway: () => void;
+  onOpenEntry: (id: string) => void;
 }
 
-export function HomeScreen({ onSetUpEssentials, onOpenRunway }: HomeScreenProps) {
+export function HomeScreen({ onSetUpEssentials, onOpenRunway, onOpenEntry }: HomeScreenProps) {
   const { spacing } = useTheme();
   const today = useToday();
   const current = monthOf(today);
@@ -92,12 +94,16 @@ export function HomeScreen({ onSetUpEssentials, onOpenRunway }: HomeScreenProps)
             />
           </Card>
         </>
-      ) : null}
+      ) : (
+        <Loading />
+      )}
 
       {/* Runway is always as of today, so it has no place on a past month. */}
       {isCurrent && runway ? (
         <RunwaySummary runway={runway} today={today} onPress={onOpenRunway} />
       ) : null}
+
+      {isCurrent ? <PendingEntries onOpen={onOpenEntry} /> : null}
     </Screen>
   );
 }

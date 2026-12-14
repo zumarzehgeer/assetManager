@@ -25,6 +25,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       package: dev ? `${APPLICATION_ID}.dev` : APPLICATION_ID,
       // Until sync exists, Android's own backup is the only second copy of your data.
       allowBackup: true,
+      // Only needed to notice screenshots, which the app doesn't do; Play restricts them.
+      blockedPermissions: [
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.READ_MEDIA_IMAGES',
+      ],
       adaptiveIcon: dev
         ? {
             ...base.android?.adaptiveIcon,

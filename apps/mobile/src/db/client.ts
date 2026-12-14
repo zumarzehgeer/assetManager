@@ -1,8 +1,11 @@
 /** The phone's database. This is the only file that touches expo-sqlite. */
+import type { DateString } from '@asset-manager/core';
 import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { getRandomBytes } from 'expo-crypto';
 import { openDatabaseSync } from 'expo-sqlite';
 
+import { readExportRows } from './exportRows';
+import { generateDueEntries } from './generate';
 import { uuidv7 } from './ids';
 import { writeSetting, type SettingKey } from './settings';
 import { createWrites } from './writes';
@@ -26,3 +29,8 @@ export function getWrites() {
 }
 
 export const setSetting = (key: SettingKey, value: string) => writeSetting(getDb(), key, value);
+
+export const generateRecurringEntries = (today: DateString) =>
+  generateDueEntries(getDb(), { today, now: new Date() });
+
+export const getExportRows = () => readExportRows(getDb());

@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ONBOARDING_DONE, useSetting } from '@/db';
 import { QuickAddSheet } from '@/features/entries';
+import { useGenerateRecurring } from '@/features/recurring';
+import { useToday } from '@/lib';
 import { headerOptions } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
 import { Fab } from '@/ui';
@@ -55,6 +57,7 @@ export default function TabLayout() {
   const insets = useSafeAreaInsets();
   const [adding, setAdding] = useState(false);
   const onboarded = useSetting(ONBOARDING_DONE);
+  useGenerateRecurring(useToday());
 
   if (onboarded === undefined) return null;
   if (onboarded === null) return <Redirect href="/onboarding" />;

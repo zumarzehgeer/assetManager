@@ -117,3 +117,9 @@ export function parseAmount(text: string): Paise | null | undefined {
   const paise = parseRupeesToPaise(text);
   return paise === null || paise > MAX_ENTRY_PAISE ? undefined : paise;
 }
+
+/** Rupees as a plain number for a spreadsheet: "1234.50", with no symbol or grouping. */
+export function rupeesDecimal(paise: Paise): string {
+  assertWholePaise(paise);
+  return (paise / PAISE_PER_RUPEE).toFixed(2);
+}

@@ -2,8 +2,9 @@
 import { parseRupeesToPaise, type EntryKind } from '@asset-manager/core';
 import { FileQuestion } from 'lucide-react-native';
 import { useState } from 'react';
+import { View } from 'react-native';
 
-import { getWrites, useEntry } from '@/db';
+import { getWrites, useEntry, useRecurringRules } from '@/db';
 import { useToday } from '@/lib';
 import {
   AmountKeypad,
@@ -11,6 +12,7 @@ import {
   DateField,
   keypadText,
   EmptyState,
+  Loading,
   SAVE_FAILED,
   Screen,
   SegmentedControl,
@@ -20,7 +22,16 @@ import {
   useToast,
 } from '@/ui';
 
-import { KINDS, linkedId, linksFor, savedText, targetsFor } from './model';
+import {
+  dayText,
+  KINDS,
+  linkedId,
+  linksFor,
+  ruleFromEntry,
+  savedText,
+  STATUS_LABELS,
+  targetsFor,
+} from './model';
 import type { ListedEntry, Lookup } from './model';
 import { TargetPicker } from './TargetPicker';
 import { useDeleteEntry } from './useDeleteEntry';
@@ -36,7 +47,13 @@ export function EntryEditScreen({ id, onDone }: EntryEditScreenProps) {
   const entry = useEntry(id);
   const lookup = useLookup();
 
-  if (entry === undefined || !lookup) return <Screen>{null}</Screen>;
+  if (entry === undefined || !lookup) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
   if (entry === null) {
     return (
       <Screen>
@@ -57,7 +74,7 @@ function EditForm({
   lookup,
   onDone,
 }: {
-  entry: ListedEntry;
+  entry: ListedEntry & { recurringRuleId: string | null };
   lookup: Lookup;
   onDone: () => void;
 }) {
@@ -79,7 +96,7 @@ function EditForm({
   const targets = targetsFor(kind, lookup, linkedId(entry));
   const target = targets.find((t) => t.id === targetId);
 
-  const save = () => {
+  const save = (confirm: boolean) => {
     const amountPaise = parseRupeesToPaise(amount);
     if (!amountPaise) return setProblem('Type an amount first.');
     // A target that hasn't synced yet isn't in the list; leave the link as it is.
@@ -92,16 +109,21 @@ function EditForm({
         amountPaise,
         date,
         note: note.trim() || null,
+        ...(confirm ? { status: 'confirmed' as const } : {}),
       });
       onDone();
       const loanId = target ? linksFor(target).liabilityId : entry.liabilityId;
       const loan = lookup.liabilities.find((l) => l.id === loanId);
-      toast.show({ message: savedText('Entry', loan?.balanceAsOf, date, today) });
+      const done = confirm ? 'confirmed' : 'saved';
+      toast.show({ message: savedText('Entry', loan?.balanceAsOf, date, today, done) });
     });
   };
 
   return (
     <Screen keyboardShouldPersistTaps="handled">
+      {STATUS_LABELS[entry.status] ? (
+        <Text color="textMuted">{STATUS_LABELS[entry.status]}</Text>
+      ) : null}
       <SegmentedControl
         segments={KINDS}
         value={kind}
@@ -130,7 +152,19 @@ function EditForm({
           {problem}
         </Text>
       ) : null}
-      <Button label="Save entry" onPress={save} fullWidth />
+      {/* Editing a pending entry is answering it; a skipped one stays skipped unless you say. */}
+      {entry.status === 'pending' ? null : (
+        <Button label="Save entry" onPress={() => save(false)} fullWidth />
+      )}
+      {entry.status === 'confirmed' ? null : (
+        <Button
+          label="Save and confirm"
+          variant={entry.status === 'pending' ? 'primary' : 'secondary'}
+          onPress={() => save(true)}
+          fullWidth
+        />
+      )}
+      {entry.status === 'confirmed' ? <Repeat entry={entry} /> : null}
       <Button
         label="Delete"
         variant="destructive"
@@ -143,5 +177,36 @@ function EditForm({
         fullWidth
       />
     </Screen>
+  );
+}
+
+/** Offers to repeat the entry as it was last saved, or says that it already does. */
+function Repeat({ entry }: { entry: ListedEntry & { recurringRuleId: string | null } }) {
+  const toast = useToast();
+  const rules = useRecurringRules();
+  const run = useAction({ once: true });
+  const today = useToday();
+  if (!rules) return null;
+
+  const rule = rules.find((r) => r.id === entry.recurringRuleId);
+  if (rule) {
+    return (
+      <View>
+        <Text color="textMuted">
+          Repeats {dayText(rule.dayOfMonth)}. Change it under Recurring.
+        </Text>
+      </View>
+    );
+  }
+
+  const repeat = async () => {
+    const values = ruleFromEntry(entry, today);
+    const id = await getWrites().create('recurringRules', values);
+    await getWrites().update('entries', entry.id, { recurringRuleId: id });
+    toast.show({ message: `Repeats ${dayText(values.dayOfMonth)}` });
+  };
+
+  return (
+    <Button label="Repeat monthly" variant="secondary" onPress={() => void run(repeat)} fullWidth />
   );
 }

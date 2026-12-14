@@ -5,7 +5,14 @@ import type { Db } from './types';
 /** Set once onboarding has been finished or skipped. */
 export const ONBOARDING_DONE = 'onboarding_done';
 
-export type SettingKey = typeof ONBOARDING_DONE;
+/** "system", "light" or "dark". */
+export const THEME = 'theme';
+
+/** The last date this phone created entries up to, for one repeating rule (F45). */
+export const generatedThroughKey = (ruleId: string) => `generated_through:${ruleId}` as const;
+
+export type SettingKey =
+  typeof ONBOARDING_DONE | typeof THEME | ReturnType<typeof generatedThroughKey>;
 
 export async function writeSetting(db: Db, key: SettingKey, value: string): Promise<void> {
   await db

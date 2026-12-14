@@ -9,7 +9,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { useDatabaseSetup } from '@/db';
+import { THEME, useDatabaseSetup, useSetting } from '@/db';
+import { AppLock } from '@/features/lock';
 import { fontAssets, headerOptions, navigationTheme } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
 import { ErrorScreen, ToastProvider } from '@/ui';
@@ -51,6 +52,9 @@ function RootNavigator() {
           <Stack.Screen name="liabilities" options={{ title: 'Liabilities' }} />
           <Stack.Screen name="liability-form" options={{ title: 'Loan' }} />
           <Stack.Screen name="categories" options={{ title: 'Categories' }} />
+          <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
+          <Stack.Screen name="recurring-form" options={{ title: 'Repeating entry' }} />
+          <Stack.Screen name="settings" options={{ title: 'Settings' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
           <Stack.Screen name="database" options={{ title: 'Database check' }} />
@@ -67,17 +71,28 @@ export default function RootLayout() {
   // If the fonts fail, carry on with system fonts.
   const ready = databaseReady && (fontsLoaded || fontError !== null);
 
-  useEffect(() => {
-    if (ready) void SplashScreen.hideAsync();
-  }, [ready]);
-
   // Keep the splash screen up until the database and fonts are ready.
   if (!ready) return null;
 
+  return <App />;
+}
+
+/** Everything that needs the database, so it is only drawn once that is ready. */
+function App() {
+  const theme = useSetting(THEME);
+
+  useEffect(() => {
+    if (theme !== undefined) void SplashScreen.hideAsync();
+  }, [theme]);
+
+  if (theme === undefined) return null;
+
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
-        <RootNavigator />
+      <ThemeProvider initialPreference={theme === 'light' || theme === 'dark' ? theme : 'system'}>
+        <AppLock>
+          <RootNavigator />
+        </AppLock>
       </ThemeProvider>
     </SafeAreaProvider>
   );

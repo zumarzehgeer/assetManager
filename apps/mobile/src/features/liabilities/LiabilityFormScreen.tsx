@@ -18,6 +18,7 @@ import {
   TextField,
   useAction,
   useToast,
+  Loading,
 } from '@/ui';
 
 export interface LiabilityFormScreenProps {
@@ -33,7 +34,13 @@ type ExistingLoan = Pick<
 
 export function LiabilityFormScreen({ id, onDone }: LiabilityFormScreenProps) {
   const loans = useLiabilities();
-  if (!loans) return <Screen>{null}</Screen>;
+  if (!loans) {
+    return (
+      <Screen>
+        <Loading />
+      </Screen>
+    );
+  }
   return <LoanForm existing={loans.find((l) => l.id === id)} onDone={onDone} />;
 }
 

@@ -2,7 +2,7 @@
  * The only way synced rows change. Every write is checked against the shared schema, stamped
  * and marked `dirty` for sync. Call these from user actions only: the app never rewrites
  * synced rows on its own (F45). The one exception is the starting categories (seed.ts), which
- * are only ever added, never changed.
+ * are only ever added, never changed; so are due repeating entries (generate.ts).
  */
 import { syncSchemas, type SyncTable } from '@asset-manager/contracts';
 import { localDate } from '@asset-manager/core';
@@ -26,6 +26,18 @@ export interface WriteContext {
 }
 
 const tableFor = (name: SyncTable): SQLiteTable & { id: SQLiteColumn } => schema[name];
+
+/**
+ * Adds a row whose ID and timestamps the caller has fixed, unless that ID is already there:
+ * for the repeating entries the app creates itself. An existing row is left exactly as it is.
+ */
+export async function addIfAbsent<T extends SyncTable>(db: Db, name: T, row: SyncRecord<T>) {
+  const record = syncSchemas[name].parse(row) as SyncRecord<T>;
+  await db
+    .insert(tableFor(name))
+    .values({ ...record, dirty: true } as never)
+    .onConflictDoNothing();
+}
 
 export function createWrites(db: Db, { now, newId }: WriteContext) {
   async function find(name: SyncTable, id: string) {
@@ -57,10 +69,11 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
       .where(eq(table.id, record.id));
   }
 
-  async function change(name: SyncTable, id: string, changes: object, at = now()) {
+  async function change(name: SyncTable, id: string, changes: object, at = now(), restamp = false) {
     const current = await find(name, id);
     if (!current || current.deletedAt !== null) throw new Error(`No such row in ${name}: ${id}`);
-    await save(name, current, { ...changes, id, createdAt: current.createdAt }, at);
+    const createdAt = restamp ? at.toISOString() : current.createdAt;
+    await save(name, current, { ...changes, id, createdAt }, at);
   }
 
   return {
@@ -74,7 +87,12 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
     },
 
     async update<T extends SyncTable>(name: T, id: string, changes: Partial<NewValues<T>>) {
-      await change(name, id, changes);
+      // Confirming is when a pending or skipped entry is logged, which is what runway goes by (F13).
+      const confirming =
+        name === 'entries' &&
+        (changes as { status?: string }).status === 'confirmed' &&
+        (await find(name, id))?.status !== 'confirmed';
+      await change(name, id, changes, now(), confirming);
     },
 
     /** Soft delete: the row stays, so the deletion can sync. */
