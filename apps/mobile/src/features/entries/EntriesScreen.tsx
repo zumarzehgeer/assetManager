@@ -7,7 +7,7 @@ import { ScrollView, SectionList, View } from 'react-native';
 import { useEntries } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
-import { Chip, EmptyState, Money, MonthSwitcher, Text, TextField } from '@/ui';
+import { Button, Chip, EmptyState, Money, MonthSwitcher, Text, TextField } from '@/ui';
 
 import { EntryRow } from './EntryRow';
 import {
@@ -18,6 +18,7 @@ import {
   type EntryFilter,
   type Lookup,
 } from './model';
+import { SpendingCompare } from './SpendingCompare';
 import { useDeleteEntry } from './useDeleteEntry';
 import { useLookup } from './useLookup';
 
@@ -31,6 +32,7 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   const [month, setMonth] = useState<Month>(() => monthOf(today));
   const [filter, setFilter] = useState<EntryFilter>(NO_FILTER);
   const entries = useEntries(month);
+  const [comparing, setComparing] = useState(false);
   const lookup = useLookup();
   const remove = useDeleteEntry();
 
@@ -67,6 +69,14 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
           selected={filter.categoryId}
           onSelect={(categoryId) => change({ categoryId })}
         />
+      ) : null}
+      <Button
+        label={comparing ? 'Hide comparison' : 'Compare with last month'}
+        variant="ghost"
+        onPress={() => setComparing(!comparing)}
+      />
+      {comparing && entries && lookup ? (
+        <SpendingCompare month={month} entries={entries} lookup={lookup} />
       ) : null}
       <TextField
         label="Search notes"

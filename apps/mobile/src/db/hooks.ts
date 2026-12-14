@@ -17,6 +17,8 @@ import {
   entryQuery,
   firstHistoryDateQuery,
   liabilitiesQuery,
+  linkedEntryQuery,
+  liabilityPaymentsQuery,
   recurringRulesQuery,
   settingQuery,
   toMonthlyNets,
@@ -47,6 +49,8 @@ export const useEntries = (month: Month) => useRows(entriesInMonthQuery(getDb(),
 export const useEntriesSince = (from: DateString) =>
   useRows(entriesSinceQuery(getDb(), from), from);
 
+export const useLiabilityPayments = () => useRows(liabilityPaymentsQuery(getDb()));
+
 /** `null` if it has never been set. */
 export function useSetting(key: SettingKey) {
   const rows = useRows(settingQuery(getDb(), key), key);
@@ -57,6 +61,12 @@ export function useSetting(key: SettingKey) {
 export function useEntry(id: string) {
   const rows = useRows(entryQuery(getDb(), id), id);
   return rows && (rows[0] ?? null);
+}
+
+/** Whether any entry points at this asset or loan. */
+export function useHasEntries(link: 'assetId' | 'liabilityId', id: string) {
+  const rows = useRows(linkedEntryQuery(getDb(), link, id), `${link}:${id}`);
+  return rows && rows.length > 0;
 }
 
 /** The date your history starts, or null with no entries yet. */

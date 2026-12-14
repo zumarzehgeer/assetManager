@@ -58,6 +58,21 @@ export const entryQuery = (db: Db, id: string) =>
 
 const newestFirst = [desc(entries.date), desc(entries.createdAt)];
 
+/** Any one entry pointing at this asset or loan. */
+export const linkedEntryQuery = (db: Db, link: 'assetId' | 'liabilityId', id: string) =>
+  db
+    .select({ id: entries.id })
+    .from(entries)
+    .where(and(isNull(entries.deletedAt), eq(entries[link], id)))
+    .limit(1);
+
+/** Every payment against any loan, however old: a balance counts all those after its date. */
+export const liabilityPaymentsQuery = (db: Db) =>
+  db
+    .select()
+    .from(entries)
+    .where(and(isNull(entries.deletedAt), isNotNull(entries.liabilityId)));
+
 export const entriesSinceQuery = (db: Db, from: DateString) =>
   db
     .select()

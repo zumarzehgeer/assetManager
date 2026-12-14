@@ -1,0 +1,189 @@
+/** The asset screens against a stand-in database. */
+import { addMonths, ASSET_PURCHASES_CATEGORY_ID, localDate, monthOf } from '@asset-manager/core';
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import { renderWithTheme } from '@/test/render';
+import { ToastProvider } from '@/ui';
+
+import { AssetDetailScreen } from './AssetDetailScreen';
+import { AssetFormScreen } from './AssetFormScreen';
+import { AssetsScreen } from './AssetsScreen';
+
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
+
+const mockWrites = {
+  create: jest.fn(async (..._args: unknown[]) => 'new-id'),
+  update: jest.fn(async () => {}),
+  remove: jest.fn(async () => {}),
+};
+let mockAssets: object[] = [];
+let mockEntries: object[] = [];
+let mockHasEntries = false;
+
+jest.mock('@/db', () => ({
+  getWrites: () => mockWrites,
+  useAssets: () => mockAssets,
+  useEntriesSince: (from: string) =>
+    mockEntries.filter((e) => (e as { date: string }).date >= from),
+  useAssetMonthlyNets: () => new Map(),
+  useHasEntries: () => mockHasEntries,
+}));
+
+const today = localDate(new Date());
+const lastMonth = `${addMonths(monthOf(today), -1)}-01`;
+
+const asset = (id: string, name: string, over: object = {}) => ({
+  id,
+  name,
+  type: 'property',
+  currentValuePaise: null,
+  purchaseCostPaise: null,
+  acquiredOn: null,
+  isActive: true,
+  deletedAt: null,
+  ...over,
+});
+const earned = (assetId: string, amountPaise: number) => ({
+  id: assetId,
+  kind: 'income',
+  amountPaise,
+  date: lastMonth,
+  status: 'confirmed',
+  categoryId: null,
+  assetId,
+  liabilityId: null,
+  createdAt: `${lastMonth}T10:00:00.000Z`,
+  deletedAt: null,
+});
+
+const show = (ui: React.ReactElement) => renderWithTheme(<ToastProvider>{ui}</ToastProvider>);
+const press = (label: string) => fireEvent.press(screen.getByLabelText(label));
+const fill = (label: string, text: string) =>
+  fireEvent.changeText(screen.getByLabelText(label), text);
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockAssets = [];
+  mockEntries = [];
+  mockHasEntries = false;
+});
+
+describe('Assets list', () => {
+  it('puts the best earner first and the inactive ones apart', async () => {
+    mockAssets = [
+      asset('a', 'Small deposit'),
+      asset('b', 'Room on rent'),
+      asset('c', 'Old client', { isActive: false }),
+    ];
+    mockEntries = [earned('a', 100_000), earned('b', 900_000)];
+    await show(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} />);
+    const names = screen
+      .getAllByText(/^(Small deposit|Room on rent|Old client)$/)
+      .map((node) => node.props.children);
+    expect(names).toEqual(['Room on rent', 'Small deposit', 'Old client']);
+    expect(screen.getByText('Inactive')).toBeOnTheScreen();
+  });
+});
+
+describe('Adding an asset', () => {
+  const addRoom = async () => {
+    await fill('Name', 'Room');
+    await fill('Bought for, in rupees (optional)', '50000');
+  };
+
+  it('does not record the purchase unless you ask', async () => {
+    const onDone = jest.fn();
+    await show(<AssetFormScreen onDone={onDone} />);
+    await addRoom();
+    await press('Save asset');
+    expect(mockWrites.create).toHaveBeenCalledTimes(1);
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'assets',
+      expect.objectContaining({ name: 'Room', purchaseCostPaise: 5_000_000, isActive: true }),
+    );
+    expect(onDone).toHaveBeenCalled();
+  });
+
+  it('records it under Asset purchases when you do', async () => {
+    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await addRoom();
+    await press('Also record the ₹50,000 purchase as spending');
+    await press('Save asset');
+    expect(mockWrites.create).toHaveBeenLastCalledWith(
+      'entries',
+      expect.objectContaining({
+        categoryId: ASSET_PURCHASES_CATEGORY_ID,
+        amountPaise: 5_000_000,
+        date: today,
+      }),
+    );
+  });
+
+  it('does not add the asset twice when the purchase fails and you try again', async () => {
+    mockWrites.create.mockResolvedValueOnce('a1').mockRejectedValueOnce(new Error('disk full'));
+    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await addRoom();
+    await press('Also record the ₹50,000 purchase as spending');
+    await press('Save asset');
+    expect(screen.getByRole('alert')).toBeOnTheScreen();
+    await press('Save asset');
+    expect(mockWrites.create.mock.calls.filter(([table]) => table === 'assets')).toHaveLength(1);
+    expect(mockWrites.update).toHaveBeenCalledWith('assets', 'a1', expect.anything());
+  });
+
+  it('needs a name', async () => {
+    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await press('Save asset');
+    expect(screen.getByText('Give it a name.')).toBeOnTheScreen();
+    expect(mockWrites.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('Asset detail', () => {
+  const detail = () => <AssetDetailScreen id="a" onEdit={jest.fn()} onGone={jest.fn()} />;
+
+  it('logs income against the asset', async () => {
+    mockAssets = [asset('a', 'Room')];
+    await show(detail());
+    await press('Add income');
+    await press('5');
+    await press('Save income');
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'entries',
+      expect.objectContaining({ kind: 'income', assetId: 'a', categoryId: null, amountPaise: 500 }),
+    );
+  });
+
+  it('counts the same 12 months as the list', async () => {
+    mockAssets = [asset('a', 'Room')];
+    const date = `${addMonths(monthOf(today), -12)}-05`;
+    mockEntries = [{ ...earned('a', 1_000_000), date }];
+    await show(detail());
+    expect(screen.getByLabelText('10000 rupees')).toBeOnTheScreen();
+  });
+
+  it('takes no new entries while inactive', async () => {
+    mockAssets = [asset('a', 'Room', { isActive: false })];
+    await show(detail());
+    expect(screen.queryByLabelText('Add income')).toBeNull();
+    expect(screen.queryByLabelText('Add a cost')).toBeNull();
+  });
+
+  it('says it was deleted', async () => {
+    mockAssets = [asset('a', 'Room')];
+    await show(detail());
+    await press('Delete asset');
+    await press('Delete');
+    expect(screen.getByText('Asset deleted')).toBeOnTheScreen();
+  });
+
+  it('can only be deleted while nothing points at it', async () => {
+    mockAssets = [asset('a', 'Room')];
+    mockHasEntries = true;
+    await show(detail());
+    expect(screen.queryByLabelText('Delete asset')).toBeNull();
+  });
+});

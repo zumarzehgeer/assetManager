@@ -9,6 +9,7 @@ import {
   type ListedEntry,
   type Target,
   type Lookup,
+  spendingByCategory,
 } from './model';
 
 const category = (id: string, over: Partial<Lookup['categories'][number]> = {}) => ({
@@ -134,6 +135,41 @@ describe('groupByDay', () => {
     expect(days.map((d) => [d.date, d.netPaise, d.data.length])).toEqual([
       ['2026-12-10', 1_500, 3],
       ['2026-12-09', -300, 1],
+    ]);
+  });
+});
+
+describe('spendingByCategory', () => {
+  it('puts the two months side by side, the biggest of this one first', () => {
+    const spend = (categoryId: string, amountPaise: number, over: object = {}) => ({
+      id: categoryId + amountPaise,
+      kind: 'expense' as const,
+      amountPaise,
+      date: '2026-12-01',
+      status: 'confirmed' as const,
+      categoryId,
+      assetId: null,
+      liabilityId: null,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      deletedAt: null,
+      ...over,
+    });
+    const lookup = {
+      categories: [
+        { id: 'food', name: 'Groceries', kind: 'expense' as const, icon: 'house', archived: false },
+      ],
+      assets: [],
+      liabilities: [],
+    };
+    expect(
+      spendingByCategory(
+        [spend('food', 100), spend('food', 50), spend('gone', 500)],
+        [spend('food', 70), spend('food', 30, { status: 'skipped' })],
+        lookup,
+      ),
+    ).toEqual([
+      { key: 'gone', label: 'Unknown category', values: [500, 0] },
+      { key: 'food', label: 'Groceries', values: [150, 70] },
     ]);
   });
 });

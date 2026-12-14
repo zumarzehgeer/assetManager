@@ -16,6 +16,7 @@ export * from './controls/Chip';
 export * from './controls/DateField';
 export * from './controls/Fab';
 export * from './controls/IconButton';
+export * from './controls/MonthField';
 export * from './controls/MonthSwitcher';
 export * from './controls/SegmentedControl';
 export * from './controls/SwipeRow';
@@ -36,6 +37,7 @@ export * from './money/Money';
 
 // Display: rows, tiles and status.
 export * from './display/Badge';
+export * from './display/BarCompare';
 export * from './display/Highlight';
 export * from './display/ListRow';
 export * from './display/ProgressBar';

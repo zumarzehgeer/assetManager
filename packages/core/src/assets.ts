@@ -95,19 +95,23 @@ export function payback(asset: Asset, nets: MonthlyNets, today: DateString): Pay
   return { status: 'paying-back', progress, monthsLeft: Math.ceil((cost - total) / average) };
 }
 
-export interface RankedAsset {
-  asset: Asset;
+/** The earliest date `rankAssets` needs: 12 complete months before this one. */
+export const rankingStart = (today: DateString): DateString =>
+  `${addMonths(monthOf(today), -MONTHS_PER_YEAR)}-01`;
+
+export interface RankedAsset<T extends Asset = Asset> {
+  asset: T;
   /** Net over the last 12 complete months. */
   yearNetPaise: Paise;
   thisMonthNetPaise: Paise;
 }
 
 /** Assets by 12-month net, best first; ties go to this month's net, then name. */
-export function rankAssets(
-  assets: readonly Asset[],
+export function rankAssets<T extends Asset>(
+  assets: readonly T[],
   entries: readonly Entry[],
   today: DateString,
-): RankedAsset[] {
+): RankedAsset<T>[] {
   const current = monthOf(today);
   const year = monthRange(addMonths(current, -MONTHS_PER_YEAR), addMonths(current, -1));
   return assets

@@ -5,6 +5,7 @@ import {
   MINUS,
   formatINR,
   formatPercent,
+  parseAmount,
   groupIndian,
   isValidEntryAmount,
   parseRupeesToPaise,
@@ -140,5 +141,14 @@ describe('formatPercent', () => {
     expect(formatPercent(42)).toBe('42%');
     expect(formatPercent(0)).toBe('0%');
     expect(formatPercent(-10)).toBe('−10%');
+  });
+});
+
+describe('parseAmount', () => {
+  it('tells nothing typed apart from nonsense', () => {
+    expect(parseAmount('  ')).toBeNull();
+    expect(parseAmount('12,000')).toBe(1_200_000);
+    expect(parseAmount('twelve')).toBeUndefined();
+    expect(parseAmount('9999999999')).toBeUndefined();
   });
 });

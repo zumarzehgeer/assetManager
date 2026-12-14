@@ -183,6 +183,8 @@ Screen side margin is `lg` (16). Space between sections is `xxl` (32).
 | `Highlight`                             | Highlighter background for "needs you" items; tappable                                                                                                                                          |
 | `Button`                                | `primary` (blue pen), `secondary` (outlined), `ghost`, `destructive` (red pen outline)                                                                                                          |
 | `AmountForm`                            | The keypad with one save button, for balances and budgets                                                                                                                                       |
+| `BarCompare`                            | Paired horizontal bars with the amount at the end of each, built from plain views                                                                                                               |
+| `MonthField`                            | A month of any year: a year stepper and twelve chips, for a loan's last payment                                                                                                                 |
 | `AmountKeypad`                          | Keys on a slip, display at `display` size, paise muted                                                                                                                                          |
 | `CategoryGrid`, `Chip`, `MonthSwitcher` | Selection uses blue pen on `accentSoft` with a blue outline                                                                                                                                     |
 | `SegmentedControl`                      | The selected segment is filled with blue pen (`onAccent` text): a choice like Expense or Income must be unmistakable                                                                            |
@@ -215,7 +217,7 @@ Every screen's empty state is an instruction with one action, written for that s
 no essentials asks you to choose them; with essentials but no asset income it shows 0% and says
 what fills the bills. It never shows a blank chart.
 
-## 7. Charts (Phase 4c)
+## 7. Charts
 
 Charts follow the same pens, so they need no legend for meaning:
 
@@ -227,7 +229,7 @@ Charts follow the same pens, so they need no legend for meaning:
 ## 8. Numbers and dates
 
 - Amounts: Indian grouping (`₹1,00,000`), paise only when not zero, the real minus sign `−`.
-- Percentages: whole numbers, rounded **down** for coverage so 99.6% never claims 100%.
+- Percentages: whole numbers, rounded **down** for coverage so 99.6% never claims 100%. An asset's yield keeps one decimal, where 6.5% and 7% differ.
 - Dates: `6 Dec 2026` in rows, `December 2026` for months, "Today" and "Yesterday" for the last two days.
 
 ## 9. Haptics

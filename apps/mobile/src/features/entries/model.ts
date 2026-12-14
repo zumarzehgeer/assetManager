@@ -1,5 +1,6 @@
 /** What the entry screens need to work out, kept apart from how they look. */
 import {
+  formatDay,
   isCounted,
   signedPaise,
   sum,
@@ -40,7 +41,13 @@ export interface Lookup {
     archived: boolean;
   }[];
   assets: readonly { id: string; name: string; isActive: boolean }[];
-  liabilities: readonly { id: string; name: string; isActive: boolean }[];
+  liabilities: readonly {
+    id: string;
+    name: string;
+    isActive: boolean;
+    /** The day its balance was typed in. */
+    balanceAsOf?: string;
+  }[];
 }
 
 /** One thing you can tap to say what an entry was for. */
@@ -54,7 +61,7 @@ export interface Target {
 export const linkedId = (links: Links): string | null =>
   links.categoryId ?? links.assetId ?? links.liabilityId;
 
-export const linksFor = (target: Target): Links => ({
+export const linksFor = (target: Pick<Target, 'id' | 'link'>): Links => ({
   categoryId: null,
   assetId: null,
   liabilityId: null,
@@ -154,4 +161,44 @@ export function groupByDay<T extends Entry>(entries: readonly T[]): Day<T>[] {
   }
   for (const day of days) day.netPaise = sum(day.data.filter(isCounted).map(signedPaise));
   return days;
+}
+
+/** What each category took in two months, biggest first. Rows are for `BarCompare`. */
+export function spendingByCategory(
+  entries: readonly Entry[],
+  before: readonly Entry[],
+  lookup: Lookup,
+) {
+  const totals = new Map<string, [Paise, Paise]>();
+  [entries, before].forEach((month, i) => {
+    for (const e of month) {
+      if (e.kind !== 'expense' || e.categoryId === null || !isCounted(e)) continue;
+      const pair = totals.get(e.categoryId) ?? [0, 0];
+      pair[i] = (pair[i] ?? 0) + e.amountPaise;
+      totals.set(e.categoryId, pair);
+    }
+  });
+  return [...totals]
+    .sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1])
+    .map(([id, values]) => ({
+      key: id,
+      label: lookup.categories.find((c) => c.id === id)?.name ?? 'Unknown category',
+      values,
+    }));
+}
+
+/**
+ * "EMI saved". Only payments dated after the day a balance was typed in come off it (plan
+ * 5.6), so say when this one doesn't. `balanceAsOf` is absent for anything but a loan.
+ */
+export function savedText(
+  what: string,
+  balanceAsOf: DateString | undefined,
+  date: DateString,
+  today: DateString,
+): string {
+  if (balanceAsOf === undefined || date > balanceAsOf) return `${what} saved`;
+  const day = formatDay(balanceAsOf, today);
+  const inSentence = day === 'Today' || day === 'Yesterday' ? day.toLowerCase() : day;
+  return `${what} saved. The balance from ${inSentence} already includes it`;
 }

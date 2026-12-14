@@ -2,7 +2,7 @@
  * First run (plan section 10): what you can't cut, then what you have. Both are optional.
  * The app-lock step arrives with the app lock (F48).
  */
-import type { Paise } from '@asset-manager/core';
+import { parseAmount, type Paise } from '@asset-manager/core';
 import { useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import {
   useAction,
 } from '@/ui';
 
-import { categoryChanges, parseAmount, type Choice } from './model';
+import { categoryChanges, type Choice } from './model';
 
 export interface OnboardingScreenProps {
   onDone: () => void;

@@ -13,8 +13,8 @@ const MORE = 'more';
 const NOTHING_TO_PICK: Record<EntryKind, string> = {
   expense: 'You have no spending categories. Add one under More → Categories.',
   income: 'You have no income categories. Add one under More → Categories.',
-  asset_cost: 'A cost belongs to an asset. Adding assets is coming soon.',
-  liability_payment: 'An EMI belongs to a loan. Adding loans is coming soon.',
+  asset_cost: 'A cost belongs to an asset. Add one on the Assets tab first.',
+  liability_payment: 'An EMI belongs to a loan you are still paying. See More → Liabilities.',
 };
 
 export interface TargetPickerProps {
