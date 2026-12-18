@@ -19,15 +19,9 @@ Liabilities when you owe something.
 
 ## Dead ends
 
-Places where you are stuck, or have to know where to go next.
-
-| #   | What gets in the way                                                                                      | Change                                             | Size |
-| --- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------- | ---- |
-| 18  | "Search notes" only searches the month on screen.                                                         | Search every month while there is text in the box. | M    |
-| 19  | An asset's page charts its months but lists none of the entries, so you can't open or fix one from there. | List its entries under the chart.                  | M    |
-| 20  | Entries waiting to be confirmed show only on Home and Recurring.                                          | Put a count on the Home tab.                       | S    |
-| 21  | Home and Entries each remember their own month, and neither has a way straight back to this one.          | Add "This month" beside the arrows.                | S    |
-| 22  | In Quick add, "Add one on the Assets tab first" and "See More → Liabilities" are only text.               | Make each a button that takes you there.           | S    |
+Done (items 18 to 22): search looks through every month; an asset's page lists its entries;
+the Home tab counts entries waiting to be confirmed; past months have a "This month" button;
+and Quick add's empty lists have a button that takes you to fill them.
 
 ## Forms
 

@@ -11,6 +11,7 @@ export {
   linksFor,
   moneyKind,
   savedText,
+  STATUS_LABELS,
   targetsFor,
   type ListedEntry,
   type Lookup,

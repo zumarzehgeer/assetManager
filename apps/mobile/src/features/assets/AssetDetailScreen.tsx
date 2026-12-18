@@ -1,11 +1,25 @@
 /** One asset: what it earns, whether it has paid for itself, and each month (plan section 10). */
-import { annualYield, payback, rankAssets, rankingStart } from '@asset-manager/core';
+import {
+  annualYield,
+  formatDay,
+  payback,
+  rankAssets,
+  rankingStart,
+  type Entry,
+} from '@asset-manager/core';
 import { FileQuestion } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { getWrites, useAssetMonthlyNets, useAssets, useEntriesSince, useHasEntries } from '@/db';
-import { LogForm } from '@/features/entries';
+import {
+  getWrites,
+  useAssetEntries,
+  useAssetMonthlyNets,
+  useAssets,
+  useEntriesSince,
+  useHasEntries,
+} from '@/db';
+import { kindLabel, LogForm, moneyKind, STATUS_LABELS } from '@/features/entries';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
@@ -15,6 +29,7 @@ import {
   ConfirmDialog,
   EmptyState,
   LedgerRow,
+  ListRow,
   Money,
   ProgressBar,
   Screen,
@@ -28,7 +43,11 @@ import {
 
 import { ASSET_TYPE_LABELS, describePayback, monthlyRows, yieldText } from './model';
 
+/** How many entries show before "Show all". */
+const SHOWN_AT_FIRST = 10;
+
 export interface AssetDetailScreenProps {
+  onOpenEntry: (id: string) => void;
   id: string;
   onEdit: (id: string) => void;
   /** Leave the screen: there's nothing to show any more. */
@@ -37,7 +56,7 @@ export interface AssetDetailScreenProps {
 
 type Adding = 'income' | 'asset_cost';
 
-export function AssetDetailScreen({ id, onEdit, onGone }: AssetDetailScreenProps) {
+export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDetailScreenProps) {
   const { spacing } = useTheme();
   const today = useToday();
   const assets = useAssets();
@@ -149,6 +168,8 @@ export function AssetDetailScreen({ id, onEdit, onGone }: AssetDetailScreenProps
             )}
           </View>
 
+          <AssetEntries id={id} onOpen={onOpenEntry} />
+
           <Button label="Edit asset" variant="secondary" onPress={() => onEdit(id)} fullWidth />
           <Button
             label={asset.isActive ? 'Mark inactive' : 'Mark active'}
@@ -211,5 +232,49 @@ export function AssetDetailScreen({ id, onEdit, onGone }: AssetDetailScreenProps
         }}
       />
     </Screen>
+  );
+}
+
+/** What the figures above are made of, so any one of them can be opened and fixed. */
+function AssetEntries({ id, onOpen }: { id: string; onOpen: (id: string) => void }) {
+  const { spacing } = useTheme();
+  const today = useToday();
+  const entries = useAssetEntries(id);
+  const [all, setAll] = useState(false);
+  if (!entries || entries.length === 0) return null;
+
+  const shown = all ? entries : entries.slice(0, SHOWN_AT_FIRST);
+  const about = (e: Entry & { note: string | null }) =>
+    [STATUS_LABELS[e.status], kindLabel(e.kind), e.note].filter(Boolean).join(': ');
+
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <SectionHeader title="Entries" />
+      <Card flush>
+        {shown.map((e, i) => (
+          <ListRow
+            key={e.id}
+            title={formatDay(e.date, today)}
+            subtitle={about(e)}
+            trailing={
+              // Not money in or out until confirmed, so no sign or colour.
+              <Money
+                paise={e.amountPaise}
+                kind={STATUS_LABELS[e.status] ? 'plain' : moneyKind(e.kind)}
+              />
+            }
+            onPress={() => onOpen(e.id)}
+            divider={i < shown.length - 1}
+          />
+        ))}
+      </Card>
+      {shown.length < entries.length ? (
+        <Button
+          label={`Show all ${entries.length} entries`}
+          variant="ghost"
+          onPress={() => setAll(true)}
+        />
+      ) : null}
+    </View>
   );
 }

@@ -26,6 +26,8 @@ let mockHasEntries = false;
 jest.mock('@/db', () => ({
   getWrites: () => mockWrites,
   useAssets: () => mockAssets,
+  useAssetEntries: (id: string) =>
+    mockEntries.filter((e) => (e as { assetId: string }).assetId === id),
   useEntriesSince: (from: string) =>
     mockEntries.filter((e) => (e as { date: string }).date >= from),
   useAssetMonthlyNets: () => new Map(),
@@ -143,7 +145,25 @@ describe('Adding an asset', () => {
 });
 
 describe('Asset detail', () => {
-  const detail = () => <AssetDetailScreen id="a" onEdit={jest.fn()} onGone={jest.fn()} />;
+  const detail = () => (
+    <AssetDetailScreen id="a" onEdit={jest.fn()} onGone={jest.fn()} onOpenEntry={onOpenEntry} />
+  );
+  const onOpenEntry = jest.fn();
+
+  it('lists the asset’s entries, so one can be opened', async () => {
+    mockAssets = [asset('a', 'Room')];
+    mockEntries = Array.from({ length: 12 }, (_, i) => ({
+      ...earned('a', 100_000),
+      id: `e${i}`,
+      note: `Rent ${i}`,
+    }));
+    await show(detail());
+    await fireEvent.press(screen.getByText('Income: Rent 0'));
+    expect(onOpenEntry).toHaveBeenCalledWith('e0');
+    expect(screen.queryByText('Income: Rent 11')).toBeNull();
+    await press('Show all 12 entries');
+    expect(screen.getByText('Income: Rent 11')).toBeOnTheScreen();
+  });
 
   it('logs income against the asset', async () => {
     mockAssets = [asset('a', 'Room')];
@@ -162,7 +182,8 @@ describe('Asset detail', () => {
     const date = `${addMonths(monthOf(today), -12)}-05`;
     mockEntries = [{ ...earned('a', 1_000_000), date }];
     await show(detail());
-    expect(screen.getByLabelText('10000 rupees')).toBeOnTheScreen();
+    // The 12-month total, and the entry that makes it up.
+    expect(screen.getAllByLabelText('10000 rupees')).toHaveLength(2);
   });
 
   it('takes no new entries while inactive', async () => {
