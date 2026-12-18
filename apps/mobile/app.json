@@ -36,7 +36,12 @@
         }
       ],
       "expo-sqlite",
-      ["expo-secure-store", { "configureAndroidBackup": false }],
+      [
+        "expo-secure-store",
+        {
+          "configureAndroidBackup": false
+        }
+      ],
       "./plugins/withBackupRules"
     ],
     "experiments": {
@@ -44,6 +49,12 @@
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "owner": "labs-zumar",
+    "extra": {
+      "eas": {
+        "projectId": "684adebc-d6f3-4970-8935-aaada207afee"
+      }
     }
   }
 }
