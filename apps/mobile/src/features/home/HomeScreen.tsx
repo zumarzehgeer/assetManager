@@ -15,12 +15,28 @@ import { RefreshCw, Wallet } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { useCategories, useEntriesSince, useFirstHistoryDate } from '@/db';
+import {
+  useAssets,
+  useCategories,
+  useEntriesSince,
+  useFirstHistoryDate,
+  useLiabilities,
+} from '@/db';
 import { PendingEntries } from '@/features/recurring';
 import { describeRunway, useRunway } from '@/features/runway';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
-import { Card, Highlight, LedgerRow, Loading, Money, MonthSwitcher, Screen, Text } from '@/ui';
+import {
+  Button,
+  Card,
+  Highlight,
+  LedgerRow,
+  Loading,
+  Money,
+  MonthSwitcher,
+  Screen,
+  Text,
+} from '@/ui';
 
 import { CoverageStack } from './CoverageStack';
 import { homeEntriesFrom, homeNumbers } from './model';
@@ -29,9 +45,22 @@ export interface HomeScreenProps {
   onSetUpEssentials: () => void;
   onOpenRunway: () => void;
   onOpenEntry: (id: string) => void;
+  /** The entries behind "Money in" or "Money out". */
+  onOpenMoney: (kind: 'income' | 'out', month: Month) => void;
+  onOpenEssential: (id: string) => void;
+  onOpenLiabilities: () => void;
+  onAddAsset: () => void;
 }
 
-export function HomeScreen({ onSetUpEssentials, onOpenRunway, onOpenEntry }: HomeScreenProps) {
+export function HomeScreen({
+  onSetUpEssentials,
+  onOpenRunway,
+  onOpenEntry,
+  onOpenMoney,
+  onOpenEssential,
+  onOpenLiabilities,
+  onAddAsset,
+}: HomeScreenProps) {
   const { spacing } = useTheme();
   const today = useToday();
   const current = monthOf(today);
@@ -45,6 +74,8 @@ export function HomeScreen({ onSetUpEssentials, onOpenRunway, onOpenEntry }: Hom
   const firstHistoryDate = useFirstHistoryDate();
   const entries = useEntriesSince(homeEntriesFrom(month));
   const runway = useRunway(today);
+  const assets = useAssets();
+  const owes = useLiabilities()?.some((l) => l.isActive);
 
   const numbers = useMemo(
     () =>
@@ -76,24 +107,35 @@ export function HomeScreen({ onSetUpEssentials, onOpenRunway, onOpenEntry }: Hom
                 : `Last month: ${formatPercent(numbers.lastMonthPercent)}`
             }
             onSetUpEssentials={onSetUpEssentials}
+            onOpenEssential={onOpenEssential}
           />
+          {/* Only once there are bills to fill; until then Home asks for those. */}
+          {isCurrent && assets?.length === 0 && numbers.essentials.some((e) => e.paise > 0) ? (
+            <Button label="Add asset" variant="secondary" onPress={onAddAsset} fullWidth />
+          ) : null}
           <Card flush>
             <LedgerRow
               label="Money in"
               value={<Money paise={numbers.totals.incomePaise} kind="income" />}
               ruled
+              onPress={() => onOpenMoney('income', month)}
+              accessibilityLabel={`Money in, ${spokenINR(numbers.totals.incomePaise)}`}
             />
             <LedgerRow
               label="Money out"
               value={<Money paise={numbers.totals.outgoPaise} kind="expense" />}
               ruled
+              onPress={() => onOpenMoney('out', month)}
+              accessibilityLabel={`Money out, ${spokenINR(-numbers.totals.outgoPaise)}`}
             />
             <LedgerRow
               label="Left over"
               value={<Money paise={numbers.totals.netPaise} kind="net" variant="heading" />}
               total
+              inset
             />
           </Card>
+          {owes ? <Button label="Liabilities" variant="ghost" onPress={onOpenLiabilities} /> : null}
         </>
       ) : (
         <Loading />

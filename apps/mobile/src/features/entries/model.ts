@@ -126,7 +126,8 @@ export function describeEntry(entry: Links, lookup: Lookup): { title: string; ic
 }
 
 export interface EntryFilter {
-  kind: EntryKind | 'all';
+  /** "out" is every kind but income, as "Money out" on Home counts it. */
+  kind: EntryKind | 'all' | 'out';
   categoryId: string | null;
   /** Matched against notes, ignoring case. */
   search: string;
@@ -141,7 +142,7 @@ export function filterEntries<T extends ListedEntry>(
   const wanted = search.trim().toLowerCase();
   return entries.filter(
     (e) =>
-      (kind === 'all' || e.kind === kind) &&
+      (kind === 'all' || (kind === 'out' ? e.kind !== 'income' : e.kind === kind)) &&
       (categoryId === null || e.categoryId === categoryId) &&
       (wanted === '' || (e.note ?? '').toLowerCase().includes(wanted)),
   );

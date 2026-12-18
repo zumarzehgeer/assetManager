@@ -30,11 +30,20 @@ import { SpendingCompare } from './SpendingCompare';
 import { useDeleteEntry } from './useDeleteEntry';
 import { useLookup } from './useLookup';
 
-export interface EntriesScreenProps {
-  onOpen: (id: string) => void;
+/** A month and kind of money to show, asked for from another screen. */
+export interface EntriesRequest {
+  month: Month;
+  kind: 'income' | 'out';
+  /** Changes with every request, so asking twice works. */
+  at: string;
 }
 
-export function EntriesScreen({ onOpen }: EntriesScreenProps) {
+export interface EntriesScreenProps {
+  onOpen: (id: string) => void;
+  request?: EntriesRequest;
+}
+
+export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
   const { colors, spacing } = useTheme();
   const today = useToday();
   // `null` follows the calendar, so the list moves on when a new month starts.
@@ -47,6 +56,15 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   const [adding, setAdding] = useState(false);
   const lookup = useLookup();
   const remove = useDeleteEntry();
+
+  const [answered, setAnswered] = useState<string>();
+  if (request && request.at !== answered) {
+    setAnswered(request.at);
+    setMonth(request.month >= monthOf(today) ? null : request.month);
+    setFilter({ ...NO_FILTER, kind: request.kind });
+    setFinding(false);
+    setComparing(false);
+  }
 
   const days = useMemo(() => groupByDay(filterEntries(entries ?? [], filter)), [entries, filter]);
   const change = (part: Partial<EntryFilter>) => setFilter((f) => ({ ...f, ...part }));
@@ -71,7 +89,12 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
         nextDisabled={month >= monthOf(today)}
       />
       <ChipRow>
-        {[{ value: 'all' as const, label: 'All' }, ...KINDS].map((k) => (
+        {[
+          { value: 'all' as const, label: 'All' },
+          // Only offered when you came asking for it.
+          ...(filter.kind === 'out' ? [{ value: 'out' as const, label: 'Money out' }] : []),
+          ...KINDS,
+        ].map((k) => (
           <Chip
             key={k.value}
             label={k.label}

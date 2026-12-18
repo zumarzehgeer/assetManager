@@ -14,4 +14,4 @@ appId: ${APP_ID}
 - tapOn: '5'
 - tapOn: '0'
 - tapOn: 'Groceries'
-- assertVisible: 'minus 450 rupees'
+- assertVisible: '.*minus 450 rupees.*'
