@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import {
   CalendarClock,
+  Compass,
   Database,
   Gauge,
   House,
@@ -11,9 +12,11 @@ import {
   Tags,
 } from 'lucide-react-native';
 
-import { Card, ListRow, Screen, SectionHeader } from '@/ui';
+import { setSetting, TOUR_DONE } from '@/db';
+import { Card, ListRow, Screen, SectionHeader, useAction } from '@/ui';
 
 export default function MoreScreen() {
+  const run = useAction();
   return (
     <Screen>
       <Card flush>
@@ -57,6 +60,17 @@ export default function MoreScreen() {
           title="Settings"
           onPress={() => router.push('/settings')}
           chevron
+          divider
+        />
+        <ListRow
+          icon={Compass}
+          title="How to get around"
+          onPress={() =>
+            void run(async () => {
+              await setSetting(TOUR_DONE, 'no');
+              router.navigate('/');
+            })
+          }
         />
       </Card>
 

@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ONBOARDING_DONE, useSetting } from '@/db';
 import { QuickAddSheet } from '@/features/entries';
 import { useGenerateRecurring } from '@/features/recurring';
+import { Tour } from '@/features/tour';
 import { useToday } from '@/lib';
 import { headerOptions } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
@@ -89,6 +90,7 @@ export default function TabLayout() {
       </Tabs>
       <Fab bottom={insets.bottom + FAB_ABOVE_TABS} onPress={() => setAdding(true)} />
       <QuickAddSheet visible={adding} onClose={() => setAdding(false)} />
+      <Tour fabBottom={FAB_ABOVE_TABS} tabs={TABS.map((tab) => tab.name)} />
     </View>
   );
 }

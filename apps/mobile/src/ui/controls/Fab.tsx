@@ -9,6 +9,8 @@ export interface FabProps extends Omit<PressableProps, 'children' | 'style'> {
   bottom?: number;
 }
 
+export const FAB_SIZE = 60;
+
 /** The global "+" button that opens Quick add. */
 export function Fab({ label = 'Add entry', bottom = 16, ...rest }: FabProps) {
   const { colors, radius, spacing } = useTheme();
@@ -36,8 +38,8 @@ export function Fab({ label = 'Add entry', bottom = 16, ...rest }: FabProps) {
 const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
-    width: 60,
-    height: 60,
+    width: FAB_SIZE,
+    height: FAB_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 4,

@@ -3,6 +3,12 @@ export { generateRecurringEntries, getExportRows, getWrites, setSetting } from '
 export type { ExportRows } from './exportRows';
 export * from './hooks';
 export { OTHER_EXPENSE_CATEGORY_ID } from './seed';
-export { generatedThroughKey, ONBOARDING_DONE, THEME, type SettingKey } from './settings';
+export {
+  generatedThroughKey,
+  ONBOARDING_DONE,
+  THEME,
+  TOUR_DONE,
+  type SettingKey,
+} from './settings';
 export { useDatabaseSetup } from './useDatabaseSetup';
 export type { NewValues, SyncRecord } from './writes';

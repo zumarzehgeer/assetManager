@@ -44,6 +44,7 @@ export * from './display/ProgressBar';
 export * from './display/StatTile';
 
 // Overlays: sheets, dialogs and toasts.
+export * from './overlays/CoachMark';
 export * from './overlays/ConfirmDialog';
 export * from './overlays/Sheet';
 export * from './overlays/Toast';

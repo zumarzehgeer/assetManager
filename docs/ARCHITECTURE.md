@@ -35,6 +35,7 @@ features/                 one folder per feature: its screens, components and ho
   liabilities/            loans and EMIs: balances, payments and the form
   recurring/              monthly rules, and confirming or skipping what is due
   settings/               theme, app lock and the CSV export
+  tour/                   the first look around: tips on the real buttons
   lock/                   the app lock: PIN, fingerprint or face, hidden in recent apps
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
@@ -52,7 +53,7 @@ ui/                       the design system: generic, reusable, knows nothing ab
   controls/               Button, IconButton, Fab, Chip, SegmentedControl, Switch, TextField, ...
   money/                  Money, LedgerRow, AmountKeypad (and its pure keypad logic), AmountForm
   display/                ListRow, StatTile, ProgressBar, Badge, Highlight, BarCompare
-  overlays/               Sheet, ConfirmDialog, Toast
+  overlays/               Sheet, ConfirmDialog, Toast, CoachMark
   feedback/               EmptyState, Loading, ErrorScreen, useAction (one tap, one action)
 theme/                    tokens, ThemeProvider, reduce-motion hook
 lib/                      small app-only helpers: today's date
