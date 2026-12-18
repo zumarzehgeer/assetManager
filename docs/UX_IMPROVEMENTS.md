@@ -13,13 +13,9 @@ button; and Entries keeps category filters and search behind one button.
 
 ## Then: understanding the numbers
 
-| #   | What gets in the way                                                                                                  | Change                                                                                                                    | Size |
-| --- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---- |
-| 6   | Onboarding never asks about assets, so Home answers 0% until you add one and log what it earns.                       | Add an optional "What earns you money?" step, or a clear prompt on Home.                                                  | M    |
-| 7   | "Money in" and "Money out" on Home can't be tapped.                                                                   | Tapping one opens Entries for that month, filtered. "Money out" covers three kinds, so Entries needs a new filter for it. | M    |
-| 8   | An essential on Home can't be tapped either.                                                                          | Open its amount, or this month's entries for it.                                                                          | S    |
-| 9   | "Yield" is never explained where it appears.                                                                          | One line of plain explanation beside it.                                                                                  | S    |
-| 10  | Liabilities is reached only through More, and Essentials too once it is set up. (Runway is already linked from Home.) | Link to them from the figures on Home.                                                                                    | S    |
+Done (items 6 to 10): Home offers "Add asset" until you have one; "Money in" and "Money out"
+open those entries; a bill opens its amount; yield says what it means; and Home links to
+Liabilities when you owe something.
 
 ## Dead ends
 

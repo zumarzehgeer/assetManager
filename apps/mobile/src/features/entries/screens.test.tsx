@@ -245,6 +245,27 @@ describe('Entries', () => {
     expect(screen.getByText('Milk')).toBeOnTheScreen();
   });
 
+  it('shows the month and money you came from Home to see', async () => {
+    const before = addDays(`${today.slice(0, 7)}-01`, -1);
+    mockEntries = [
+      entry({ note: 'Milk', date: before }),
+      entry({ id: 'e2', kind: 'income', note: 'Rent in', date: before }),
+    ];
+    await show(
+      <EntriesScreen
+        onOpen={jest.fn()}
+        request={{ month: before.slice(0, 7), kind: 'out', at: '1' }}
+      />,
+    );
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
+    expect(screen.queryByText('Rent in')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Money out' })).toBeSelected();
+    expect(screen.queryByRole('button', { name: 'Next month' })).toBeEnabled();
+    await press('All');
+    expect(screen.getByText('Rent in')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Money out' })).toBeNull();
+  });
+
   it('offers to add an entry when a month is empty', async () => {
     await show(<EntriesScreen onOpen={jest.fn()} />);
     expect(screen.queryByLabelText('Amount: empty')).toBeNull();

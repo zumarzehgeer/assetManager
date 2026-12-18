@@ -9,7 +9,7 @@ import {
 } from '@asset-manager/core';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 
 import { ICON_STROKE, useReduceMotionSetting, useTheme } from '@/theme';
 import { Button, Text } from '@/ui';
@@ -24,6 +24,8 @@ export interface CoverageStackProps {
   comparison?: string;
   /** Shown when no essentials are set up yet: opens the Essentials screen. */
   onSetUpEssentials?: () => void;
+  /** Tapping a bill opens it. */
+  onOpenEssential?: (id: string) => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export function CoverageStack({
   periodLabel,
   comparison,
   onSetUpEssentials,
+  onOpenEssential,
 }: CoverageStackProps) {
   const { spacing, motion } = useTheme();
   const reduceMotion = useReduceMotionSetting();
@@ -129,24 +132,35 @@ export function CoverageStack({
 
       <View style={{ gap: spacing.lg }}>
         {coverage.rows.map((row) => (
-          <CoverageRow key={row.id} row={row} progress={progress} />
+          <CoverageRow key={row.id} row={row} progress={progress} onOpen={onOpenEssential} />
         ))}
       </View>
     </View>
   );
 }
 
-function CoverageRow({ row, progress }: { row: CoveredEssential; progress: Animated.Value }) {
+function CoverageRow({
+  row,
+  progress,
+  onOpen,
+}: {
+  row: CoveredEssential;
+  progress: Animated.Value;
+  onOpen?: (id: string) => void;
+}) {
   const { colors, spacing, radius } = useTheme();
   const paidFor = row.share >= 1;
   const percent = Math.floor((row.coveredPaise * 100) / row.paise);
   const status = paidFor ? 'paid for' : percent > 0 ? `${percent}% paid for` : 'not covered yet';
 
   return (
-    <View
+    <Pressable
       accessible
+      onPress={onOpen && (() => onOpen(row.id))}
+      disabled={!onOpen}
+      accessibilityRole={onOpen ? 'button' : undefined}
       accessibilityLabel={`${row.label}, ${spokenINR(row.paise)}, ${status}`}
-      style={{ gap: spacing.sm }}
+      style={({ pressed }) => ({ gap: spacing.sm, opacity: pressed ? 0.6 : 1 })}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
         <Text numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -187,6 +201,6 @@ function CoverageRow({ row, progress }: { row: CoveredEssential; progress: Anima
           }}
         />
       </View>
-    </View>
+    </Pressable>
   );
 }

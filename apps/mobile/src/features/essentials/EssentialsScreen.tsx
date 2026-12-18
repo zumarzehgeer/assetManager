@@ -47,14 +47,19 @@ function amountsText(
   return usual ? `No budget, ${usual}` : 'Tap to add a monthly amount';
 }
 
-export function EssentialsScreen() {
+export interface EssentialsScreenProps {
+  /** Open this one's amount straight away. */
+  initialEditingId?: string;
+}
+
+export function EssentialsScreen({ initialEditingId }: EssentialsScreenProps) {
   const { colors, spacing } = useTheme();
   const month = monthOf(useToday());
   const categories = useCategories();
   const firstHistoryDate = useFirstHistoryDate();
   const entries = useEntriesSince(`${addMonths(month, -3)}-01`);
   const run = useAction();
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(initialEditingId ?? null);
 
   const cost = useMemo(
     () =>

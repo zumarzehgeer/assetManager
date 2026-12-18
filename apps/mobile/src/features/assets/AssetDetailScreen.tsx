@@ -96,7 +96,11 @@ export function AssetDetailScreen({ id, onEdit, onGone }: AssetDetailScreenProps
             />
             <LedgerRow
               label="Yield"
-              note={asset.currentValuePaise === null ? 'Add its current value' : undefined}
+              note={
+                asset.currentValuePaise === null
+                  ? "A year's earnings as a share of its value. Add its current value to see it."
+                  : "A year's earnings, after costs, as a share of what it's worth now."
+              }
               value={<Text>{yieldText(annualYield(asset, own, today))}</Text>}
               ruled={asset.currentValuePaise !== null}
             />

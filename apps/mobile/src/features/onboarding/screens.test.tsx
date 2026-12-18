@@ -26,6 +26,7 @@ let mockEntries: object[] = [];
 let mockSnapshots: object[] = [];
 let mockRules: object[] = [];
 let mockAssets: object[] = [];
+let mockLoans: object[] = [];
 
 jest.mock('@/features/lock', () => ({
   useAppLock: () => ({ enabled: false }),
@@ -42,7 +43,7 @@ jest.mock('@/db', () => {
     useEntriesSince: () => mockEntries,
     useCashSnapshots: () => mockSnapshots,
     useFirstHistoryDate: () => null,
-    useLiabilities: () => none,
+    useLiabilities: () => mockLoans,
     useLiabilityPayments: () => none,
     useAssets: () => mockAssets,
     usePendingEntries: () => none,
@@ -98,6 +99,7 @@ beforeEach(() => {
   mockSnapshots = [];
   mockRules = [];
   mockAssets = [];
+  mockLoans = [];
   mockCategories = [
     category('rent', 'Rent', { isEssential: true, monthlyBudgetPaise: 1_000_000 }),
     category('fun', 'Eating out'),
@@ -178,9 +180,72 @@ describe('Onboarding', () => {
 });
 
 describe('Home', () => {
-  const home = () => (
-    <HomeScreen onSetUpEssentials={jest.fn()} onOpenEntry={jest.fn()} onOpenRunway={jest.fn()} />
-  );
+  const go = {
+    onSetUpEssentials: jest.fn(),
+    onOpenEntry: jest.fn(),
+    onOpenRunway: jest.fn(),
+    onOpenMoney: jest.fn(),
+    onOpenEssential: jest.fn(),
+    onOpenLiabilities: jest.fn(),
+    onAddAsset: jest.fn(),
+  };
+  const home = () => <HomeScreen {...go} />;
+
+  it('opens the entries behind money in and money out, for the month shown', async () => {
+    mockEntries = [expense('rent', 45_000)];
+    await show(home());
+    await press('Money out, minus 450 rupees');
+    expect(go.onOpenMoney).toHaveBeenCalledWith('out', today.slice(0, 7));
+    await press('Money in, 0 rupees');
+    expect(go.onOpenMoney).toHaveBeenCalledWith('income', today.slice(0, 7));
+  });
+
+  it('opens an essential from its bar', async () => {
+    await show(home());
+    await press('Rent, 10000 rupees, not covered yet');
+    expect(go.onOpenEssential).toHaveBeenCalledWith('rent');
+  });
+
+  it('asks for an asset until there is one, on the current month only', async () => {
+    await show(home());
+    await press('Add asset');
+    expect(go.onAddAsset).toHaveBeenCalled();
+    await press('Previous month');
+    expect(screen.queryByLabelText('Add asset')).toBeNull();
+  });
+
+  it('does not ask once you have an asset', async () => {
+    mockAssets = [{ id: 'a', name: 'Room', isActive: true }];
+    await show(home());
+    expect(screen.queryByLabelText('Add asset')).toBeNull();
+  });
+
+  it('links to liabilities only when you owe something', async () => {
+    const view = await show(home());
+    expect(screen.queryByLabelText('Liabilities')).toBeNull();
+    await view.unmount();
+
+    mockLoans = [
+      {
+        id: 'bike',
+        isActive: true,
+        balanceAsOf: today,
+        balancePaise: 100_000,
+        monthlyPaymentPaise: 10_000,
+        endsOn: null,
+      },
+    ];
+    await show(home());
+    await press('Liabilities');
+    expect(go.onOpenLiabilities).toHaveBeenCalled();
+  });
+
+  it('opens an essential’s amount straight away when asked to', async () => {
+    await show(<EssentialsScreen initialEditingId="rent" />);
+    expect(
+      screen.getByText('What it costs in a normal month.', { exact: false }),
+    ).toBeOnTheScreen();
+  });
 
   it('asks for a balance before it can say how long your cash lasts', async () => {
     await show(home());
