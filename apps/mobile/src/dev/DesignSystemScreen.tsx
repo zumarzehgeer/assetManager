@@ -26,6 +26,7 @@ import {
   Card,
   CategoryGrid,
   Chip,
+  CoachMark,
   ConfirmDialog,
   DateField,
   EmptyState,
@@ -94,6 +95,7 @@ export function DesignSystemScreen() {
   const [lock, setLock] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [coach, setCoach] = useState(false);
 
   const amountPaise = parseRupeesToPaise(amount) ?? 0;
 
@@ -348,6 +350,7 @@ export function DesignSystemScreen() {
             }
           />
           <Button label="Confirm dialog" variant="secondary" onPress={() => setDialogOpen(true)} />
+          <Button label="Coach mark" variant="secondary" onPress={() => setCoach(true)} />
         </Row>
 
         <SectionHeader title="Loading" />
@@ -378,6 +381,18 @@ export function DesignSystemScreen() {
         <AmountKeypad value={amount} onChange={setAmount} />
         <Button label="Done" fullWidth onPress={() => setSheetOpen(false)} />
       </Sheet>
+
+      {coach ? (
+        <CoachMark
+          target={{ centerX: 60, bottom: 40, width: 72, height: 56 }}
+          title="A tip"
+          message="Points at one control and dims the rest."
+          progress="1 of 1"
+          actionLabel="Got it"
+          onAction={() => setCoach(false)}
+          onSkip={() => setCoach(false)}
+        />
+      ) : null}
 
       <ConfirmDialog
         visible={dialogOpen}

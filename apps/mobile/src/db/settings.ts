@@ -5,6 +5,9 @@ import type { Db } from './types';
 /** Set once onboarding has been finished or skipped. */
 export const ONBOARDING_DONE = 'onboarding_done';
 
+/** "yes" once the first look around has been seen or skipped. */
+export const TOUR_DONE = 'tour_done';
+
 /** "system", "light" or "dark". */
 export const THEME = 'theme';
 
@@ -12,7 +15,7 @@ export const THEME = 'theme';
 export const generatedThroughKey = (ruleId: string) => `generated_through:${ruleId}` as const;
 
 export type SettingKey =
-  typeof ONBOARDING_DONE | typeof THEME | ReturnType<typeof generatedThroughKey>;
+  typeof ONBOARDING_DONE | typeof TOUR_DONE | typeof THEME | ReturnType<typeof generatedThroughKey>;
 
 export async function writeSetting(db: Db, key: SettingKey, value: string): Promise<void> {
   await db

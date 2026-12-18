@@ -7,6 +7,7 @@ appId: ${APP_ID}
 - launchApp:
     clearState: true
 - tapOn: 'Skip setup'
+- tapOn: 'Skip tour'
 - assertVisible: 'Money out'
 - tapOn: 'Add entry'
 - tapOn: '4'
