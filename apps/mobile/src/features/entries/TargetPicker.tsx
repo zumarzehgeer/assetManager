@@ -1,8 +1,10 @@
 import type { EntryKind } from '@asset-manager/core';
 import { Ellipsis } from 'lucide-react-native';
 import { useState } from 'react';
+import { View } from 'react-native';
 
-import { CategoryGrid, Text } from '@/ui';
+import { useTheme } from '@/theme';
+import { Button, CategoryGrid, Text } from '@/ui';
 
 import type { Target } from './model';
 
@@ -17,17 +19,36 @@ const NOTHING_TO_PICK: Record<EntryKind, string> = {
   liability_payment: 'An EMI belongs to a loan you are still paying. See More → Liabilities.',
 };
 
+const SET_UP_LABELS: Record<EntryKind, string> = {
+  expense: 'Add a category',
+  income: 'Add a category',
+  asset_cost: 'Add asset',
+  liability_payment: 'Open Liabilities',
+};
+
 export interface TargetPickerProps {
+  /** Offers a way to fill an empty list, where leaving the screen loses nothing much. */
+  onSetUp?: () => void;
   kind: EntryKind;
   targets: Target[];
   selectedId?: string | null;
   onPick: (target: Target) => void;
 }
 
-export function TargetPicker({ kind, targets, selectedId, onPick }: TargetPickerProps) {
+export function TargetPicker({ kind, targets, selectedId, onPick, onSetUp }: TargetPickerProps) {
+  const { spacing } = useTheme();
   const [expanded, setExpanded] = useState(false);
 
-  if (targets.length === 0) return <Text color="textMuted">{NOTHING_TO_PICK[kind]}</Text>;
+  if (targets.length === 0) {
+    return (
+      <View style={{ gap: spacing.md }}>
+        <Text color="textMuted">{NOTHING_TO_PICK[kind]}</Text>
+        {onSetUp ? (
+          <Button label={SET_UP_LABELS[kind]} variant="secondary" onPress={onSetUp} />
+        ) : null}
+      </View>
+    );
+  }
 
   const selectedIsHidden = targets.findIndex((t) => t.id === selectedId) >= SHOWN_AT_FIRST;
   const collapsed = !expanded && !selectedIsHidden && targets.length > SHOWN_AT_FIRST + 1;

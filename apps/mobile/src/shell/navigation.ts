@@ -1,3 +1,4 @@
+import type { EntryKind } from '@asset-manager/core';
 import { DarkTheme, DefaultTheme, type Theme as NavigationTheme } from 'expo-router';
 
 import { fontFamily, type ColorScheme, type ColorTokens } from '@/theme';
@@ -28,3 +29,11 @@ export function headerOptions(colors: ColorTokens) {
     headerTitleStyle: { fontFamily: fontFamily.semibold },
   } as const;
 }
+
+/** Where Quick add sends you when it has nothing to offer for a kind of entry. */
+export const SET_UP_SCREEN = {
+  expense: '/categories',
+  income: '/categories',
+  asset_cost: '/asset-form',
+  liability_payment: '/liabilities',
+} as const satisfies Record<EntryKind, string>;

@@ -81,6 +81,14 @@ export const entryQuery = (db: Db, id: string) =>
 
 const newestFirst = [desc(entries.date), desc(entries.createdAt)];
 
+/** Everything logged against one asset, newest first. */
+export const assetEntriesQuery = (db: Db, id: string) =>
+  db
+    .select()
+    .from(entries)
+    .where(and(isNull(entries.deletedAt), eq(entries.assetId, id)))
+    .orderBy(...newestFirst);
+
 /** Any one entry pointing at this asset or loan. */
 export const linkedEntryQuery = (db: Db, link: 'assetId' | 'liabilityId', id: string) =>
   db

@@ -6,6 +6,7 @@ import {
 } from '@asset-manager/core';
 
 import {
+  assetEntriesQuery,
   assetMonthTotalsQuery,
   entriesInMonthQuery,
   entriesSinceQuery,
@@ -59,6 +60,16 @@ describe('queries', () => {
   it('loads everything since a date', async () => {
     const found = await entriesSinceQuery(await seeded(), '2026-11-30');
     expect(found.map((e) => e.date)).toEqual(['2026-12-01', '2026-11-30']);
+  });
+
+  it('loads one asset’s entries, newest first, without deleted rows', async () => {
+    const found = await assetEntriesQuery(await seeded(), 'flat');
+    expect(found.map((e) => e.date)).toEqual([
+      '2026-11-30',
+      '2026-11-15',
+      '2026-11-01',
+      '2026-10-31',
+    ]);
   });
 
   it('finds the same history start as core does', async () => {

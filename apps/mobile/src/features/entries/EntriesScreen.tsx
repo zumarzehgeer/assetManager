@@ -5,13 +5,14 @@ import {
   formatMonth,
   lastDayOfMonth,
   monthOf,
+  type EntryKind,
   type Month,
 } from '@asset-manager/core';
 import { List, SearchX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, SectionList, View } from 'react-native';
 
-import { useEntries } from '@/db';
+import { useEntries, useEntriesSince } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import { Button, Chip, EmptyState, Loading, Money, MonthSwitcher, Text, TextField } from '@/ui';
@@ -38,12 +39,18 @@ export interface EntriesRequest {
   at: string;
 }
 
+/** Before and after anything that could be logged: "everything" and "nothing". */
+const EVER = '0000-01-01';
+const NEVER = '9999-12-31';
+
 export interface EntriesScreenProps {
+  /** Quick add has nothing to offer for this kind of entry yet. */
+  onSetUp?: (kind: EntryKind) => void;
   onOpen: (id: string) => void;
   request?: EntriesRequest;
 }
 
-export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
+export function EntriesScreen({ onOpen, request, onSetUp }: EntriesScreenProps) {
   const { colors, spacing } = useTheme();
   const today = useToday();
   // `null` follows the calendar, so the list moves on when a new month starts.
@@ -51,6 +58,10 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
   const month = picked ?? monthOf(today);
   const [filter, setFilter] = useState<EntryFilter>(NO_FILTER);
   const entries = useEntries(month);
+  // A search looks through every month; nothing is read for it until there is something to find.
+  const searching = filter.search.trim() !== '';
+  const everything = useEntriesSince(searching ? EVER : NEVER);
+  const listed = searching ? everything : entries;
   const [comparing, setComparing] = useState(false);
   const [finding, setFinding] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -66,7 +77,7 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
     setComparing(false);
   }
 
-  const days = useMemo(() => groupByDay(filterEntries(entries ?? [], filter)), [entries, filter]);
+  const days = useMemo(() => groupByDay(filterEntries(listed ?? [], filter)), [listed, filter]);
   const change = (part: Partial<EntryFilter>) => setFilter((f) => ({ ...f, ...part }));
   const goTo = (next: Month) => {
     setMonth(next >= monthOf(today) ? null : next);
@@ -87,6 +98,7 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
         onPrevious={() => goTo(addMonths(month, -1))}
         onNext={() => goTo(addMonths(month, 1))}
         nextDisabled={month >= monthOf(today)}
+        onThisMonth={() => goTo(monthOf(today))}
       />
       <ChipRow>
         {[
@@ -120,7 +132,7 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
           {lookup ? (
             <CategoryChips
               lookup={lookup}
-              used={filterEntries(entries ?? [], { ...NO_FILTER, kind: filter.kind })}
+              used={filterEntries(listed ?? [], { ...NO_FILTER, kind: filter.kind })}
               selected={filter.categoryId}
               onSelect={(categoryId) => change({ categoryId })}
             />
@@ -130,6 +142,11 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
             value={filter.search}
             onChangeText={(search) => change({ search })}
           />
+          {searching ? (
+            <Text variant="caption" color="textMuted">
+              Searching every month.
+            </Text>
+          ) : null}
         </>
       ) : null}
       {comparing && entries && lookup ? (
@@ -138,10 +155,10 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
     </View>
   );
 
-  const loaded = entries !== undefined && lookup !== undefined;
+  const loaded = listed !== undefined && lookup !== undefined;
   const empty = !loaded ? (
     <Loading />
-  ) : entries.length === 0 ? (
+  ) : !searching && listed.length === 0 ? (
     <EmptyState
       icon={List}
       title={`Nothing in ${formatMonth(month)}`}
@@ -203,6 +220,7 @@ export function EntriesScreen({ onOpen, request }: EntriesScreenProps) {
       <QuickAddSheet
         visible={adding}
         onClose={() => setAdding(false)}
+        onSetUp={onSetUp}
         startDate={month < current ? lastDayOfMonth(month) : undefined}
       />
     </View>

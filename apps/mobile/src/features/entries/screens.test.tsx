@@ -43,8 +43,10 @@ jest.mock('@/db', () => {
     useLiabilities: () => mockLoans,
     useLiabilityPayments: () =>
       mockEntries.filter((e) => (e as { liabilityId: string }).liabilityId),
-    useEntries: () => mockEntries,
-    useEntriesSince: () => mockEntries,
+    useEntries: (month: string) =>
+      mockEntries.filter((e) => (e as { date: string }).date.startsWith(month)),
+    useEntriesSince: (from: string) =>
+      mockEntries.filter((e) => (e as { date: string }).date >= from),
     useEntry: (id: string) => mockEntries.find((e) => (e as { id: string }).id === id) ?? null,
   };
 });
@@ -164,6 +166,17 @@ describe('Quick add', () => {
     );
   });
 
+  it('takes you to where an empty list can be filled', async () => {
+    const onSetUp = jest.fn();
+    await show(<QuickAddForm onSaved={jest.fn()} onSetUp={onSetUp} />);
+    await press('Cost');
+    await press('Add asset');
+    expect(onSetUp).toHaveBeenCalledWith('asset_cost');
+    await press('EMI');
+    await press('Open Liabilities');
+    expect(onSetUp).toHaveBeenCalledWith('liability_payment');
+  });
+
   it('explains why a cost cannot be added without an asset', async () => {
     await show(<QuickAddForm onSaved={jest.fn()} />);
     await press('Cost');
@@ -264,6 +277,26 @@ describe('Entries', () => {
     await press('All');
     expect(screen.getByText('Rent in')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Money out' })).toBeNull();
+  });
+
+  it('searches every month, not only the one on screen', async () => {
+    mockEntries = [entry({ id: 'old', note: 'Petrol', date: '2020-03-05' })];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.queryByText('Petrol')).toBeNull();
+    await press('Search and filter');
+    await fireEvent.changeText(screen.getByLabelText('Search notes'), 'petr');
+    expect(screen.getByText('Petrol')).toBeOnTheScreen();
+    expect(screen.getByText('Searching every month.')).toBeOnTheScreen();
+  });
+
+  it('goes straight back to this month', async () => {
+    mockEntries = [entry()];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.queryByLabelText('This month')).toBeNull();
+    await press('Previous month');
+    await press('Previous month');
+    await press('This month');
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
   });
 
   it('offers to add an entry when a month is empty', async () => {

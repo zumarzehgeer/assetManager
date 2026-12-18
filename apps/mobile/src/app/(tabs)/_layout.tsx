@@ -1,15 +1,15 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, router, Tabs } from 'expo-router';
 import { Ellipsis, House, List, Wallet, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { View, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ONBOARDING_DONE, useSetting } from '@/db';
+import { ONBOARDING_DONE, usePendingEntries, useSetting } from '@/db';
 import { QuickAddSheet } from '@/features/entries';
 import { useGenerateRecurring } from '@/features/recurring';
 import { Tour } from '@/features/tour';
 import { useToday } from '@/lib';
-import { headerOptions } from '@/shell';
+import { headerOptions, SET_UP_SCREEN } from '@/shell';
 import { fontFamily, ICON_STROKE, useTheme } from '@/theme';
 import { Fab } from '@/ui';
 
@@ -59,6 +59,8 @@ export default function TabLayout() {
   const [adding, setAdding] = useState(false);
   const onboarded = useSetting(ONBOARDING_DONE);
   useGenerateRecurring(useToday());
+  /** Repeating entries waiting on Home, counted on its tab. */
+  const waiting = usePendingEntries()?.length ?? 0;
 
   if (onboarded === undefined) return null;
   if (onboarded === null) return <Redirect href="/onboarding" />;
@@ -81,6 +83,16 @@ export default function TabLayout() {
             name={name}
             options={{
               title,
+              ...(name === 'index' && waiting > 0
+                ? {
+                    tabBarBadge: waiting,
+                    tabBarBadgeStyle: {
+                      backgroundColor: colors.highlight,
+                      color: colors.onHighlight,
+                    },
+                    tabBarAccessibilityLabel: `${title}, ${waiting} to confirm`,
+                  }
+                : {}),
               tabBarIcon: ({ color, focused }) => (
                 <TabIcon icon={icon} color={color} focused={focused} />
               ),
@@ -89,7 +101,11 @@ export default function TabLayout() {
         ))}
       </Tabs>
       <Fab bottom={insets.bottom + FAB_ABOVE_TABS} onPress={() => setAdding(true)} />
-      <QuickAddSheet visible={adding} onClose={() => setAdding(false)} />
+      <QuickAddSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        onSetUp={(kind) => router.push(SET_UP_SCREEN[kind])}
+      />
       <Tour fabBottom={FAB_ABOVE_TABS} tabs={TABS.map((tab) => tab.name)} />
     </View>
   );

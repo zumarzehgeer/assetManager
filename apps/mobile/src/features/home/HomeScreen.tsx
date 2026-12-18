@@ -92,6 +92,7 @@ export function HomeScreen({
         onPrevious={() => goTo(addMonths(month, -1))}
         onNext={() => goTo(addMonths(month, 1))}
         nextDisabled={isCurrent}
+        onThisMonth={() => goTo(current)}
       />
 
       {numbers ? (

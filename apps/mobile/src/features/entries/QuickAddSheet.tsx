@@ -59,9 +59,11 @@ export interface QuickAddSheetProps {
   onClose: () => void;
   /** The day a new entry starts on, if not today. */
   startDate?: DateString;
+  /** Where to go when there is nothing to pick for a kind of entry. */
+  onSetUp?: (kind: EntryKind) => void;
 }
 
-export function QuickAddSheet({ visible, onClose, startDate }: QuickAddSheetProps) {
+export function QuickAddSheet({ visible, onClose, startDate, onSetUp }: QuickAddSheetProps) {
   const scroll = useRef<ScrollViewInstance>(null);
   return (
     <Sheet visible={visible} onClose={onClose} scrollRef={scroll}>
@@ -70,6 +72,13 @@ export function QuickAddSheet({ visible, onClose, startDate }: QuickAddSheetProp
         <QuickAddForm
           onSaved={onClose}
           startDate={startDate}
+          onSetUp={
+            onSetUp &&
+            ((kind) => {
+              onClose();
+              onSetUp(kind);
+            })
+          }
           onFilled={() => scroll.current?.scrollTo({ y: 0 })}
         />
       ) : null}
@@ -82,9 +91,10 @@ export interface QuickAddFormProps {
   startDate?: DateString;
   /** The form was just filled from below, so its top should be in view. */
   onFilled?: () => void;
+  onSetUp?: (kind: EntryKind) => void;
 }
 
-export function QuickAddForm({ onSaved, startDate, onFilled }: QuickAddFormProps) {
+export function QuickAddForm({ onSaved, startDate, onFilled, onSetUp }: QuickAddFormProps) {
   const { spacing } = useTheme();
   const add = useAddEntry();
   const today = useToday();
@@ -177,6 +187,7 @@ export function QuickAddForm({ onSaved, startDate, onFilled }: QuickAddFormProps
           targets={targets}
           selectedId={repeating}
           onPick={save}
+          onSetUp={onSetUp && (() => onSetUp(kind))}
         />
       ) : null}
       {detailed ? (

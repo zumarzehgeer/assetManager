@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 
 import { getDb } from './client';
 import {
+  assetEntriesQuery,
   assetMonthTotalsQuery,
   assetsQuery,
   cashSnapshotsQuery,
@@ -49,6 +50,8 @@ export const useEntries = (month: Month) => useRows(entriesInMonthQuery(getDb(),
 
 export const useEntriesSince = (from: DateString) =>
   useRows(entriesSinceQuery(getDb(), from), from);
+
+export const useAssetEntries = (id: string) => useRows(assetEntriesQuery(getDb(), id), id);
 
 export const usePendingEntries = () => useRows(pendingEntriesQuery(getDb()));
 
