@@ -50,8 +50,8 @@ shell/                    app-level wiring used only by the layouts: font files,
 ui/                       the design system: generic, reusable, knows nothing about features
   primitives/             Text, Card, Screen, SectionHeader
   controls/               Button, IconButton, Fab, Chip, SegmentedControl, Switch, TextField, ...
-  money/                  Money, LedgerRow, AmountKeypad (and its pure keypad logic)
-  display/                ListRow, StatTile, ProgressBar, Badge, Highlight
+  money/                  Money, LedgerRow, AmountKeypad (and its pure keypad logic), AmountForm
+  display/                ListRow, StatTile, ProgressBar, Badge, Highlight, BarCompare
   overlays/               Sheet, ConfirmDialog, Toast
   feedback/               EmptyState, Loading, ErrorScreen, useAction (one tap, one action)
 theme/                    tokens, ThemeProvider, reduce-motion hook

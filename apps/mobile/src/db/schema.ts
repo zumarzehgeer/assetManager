@@ -110,7 +110,7 @@ export const cashSnapshots = sqliteTable('cash_snapshots', {
   note: text('note'),
 });
 
-/** This phone only, never synced: theme, app lock, sync cursor, onboarding done and so on. */
+/** This phone only, never synced: theme, onboarding done, how far each repeating rule got, and so on. */
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),

@@ -29,7 +29,9 @@ export interface EntriesScreenProps {
 export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   const { colors, spacing } = useTheme();
   const today = useToday();
-  const [month, setMonth] = useState<Month>(() => monthOf(today));
+  // `null` follows the calendar, so the list moves on when a new month starts.
+  const [picked, setMonth] = useState<Month | null>(null);
+  const month = picked ?? monthOf(today);
   const [filter, setFilter] = useState<EntryFilter>(NO_FILTER);
   const entries = useEntries(month);
   const [comparing, setComparing] = useState(false);
@@ -39,7 +41,7 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   const days = useMemo(() => groupByDay(filterEntries(entries ?? [], filter)), [entries, filter]);
   const change = (part: Partial<EntryFilter>) => setFilter((f) => ({ ...f, ...part }));
   const goTo = (next: Month) => {
-    setMonth(next);
+    setMonth(next >= monthOf(today) ? null : next);
     // The category you filtered by may not appear in another month.
     change({ categoryId: null });
   };

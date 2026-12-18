@@ -11,13 +11,15 @@ const AVERAGE_MONTHS = 3;
 const FIRST_MONTH_CUTOFF_DAY = 5;
 
 /**
- * The date your history begins: your earliest counted entry. Asset purchases are left out,
- * because backdating one to when you bought the asset says nothing about when you started
- * logging.
+ * The date your history begins: your earliest counted spending. The averages are of spending,
+ * so income doesn't start it: backfilled interest would leave months that look free. Asset
+ * purchases are left out too, as backdating one says nothing about when you started logging.
  */
 export function firstHistoryDate(entries: readonly Entry[]): DateString | null {
   const dates = entries
-    .filter((e) => isCounted(e) && e.categoryId !== ASSET_PURCHASES_CATEGORY_ID)
+    .filter(
+      (e) => isCounted(e) && e.kind !== 'income' && e.categoryId !== ASSET_PURCHASES_CATEGORY_ID,
+    )
     .map((e) => e.date);
   return dates.sort()[0] ?? null;
 }

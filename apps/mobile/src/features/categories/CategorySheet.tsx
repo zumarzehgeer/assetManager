@@ -118,7 +118,7 @@ function CategoryForm({ target, onDone }: { target: CategoryTarget; onDone: () =
                   justifyContent: 'center',
                   borderRadius: radius.full,
                   borderWidth: 1,
-                  borderColor: selected ? colors.accent : colors.border,
+                  borderColor: selected ? colors.accent : colors.borderStrong,
                   backgroundColor: selected || pressed ? colors.accentSoft : 'transparent',
                 })}
               >

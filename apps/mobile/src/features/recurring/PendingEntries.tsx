@@ -3,7 +3,7 @@ import { formatDay, spokenINR, type Entry } from '@asset-manager/core';
 import { Bell } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { getWrites, usePendingEntries } from '@/db';
+import { getWrites, useCashSnapshots, usePendingEntries } from '@/db';
 import { describeEntry, kindLabel, moneyKind, savedText, useLookup } from '@/features/entries';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
@@ -20,6 +20,7 @@ export function PendingEntries({ onOpen }: PendingEntriesProps) {
   const today = useToday();
   const pending = usePendingEntries();
   const lookup = useLookup();
+  const snapshot = useCashSnapshots()?.[0];
   const run = useAction();
   const toast = useToast();
 
@@ -31,11 +32,18 @@ export function PendingEntries({ onOpen }: PendingEntriesProps) {
       const { title } = describeEntry(entry, lookup);
       await getWrites().update('entries', id, { status });
       const loan = lookup.liabilities.find((l) => l.id === liabilityId);
+      // A balance typed in since it fell due, for the loan or for cash, already counts it.
+      const coveredBy =
+        loan?.balanceAsOf && date <= loan.balanceAsOf
+          ? loan.balanceAsOf
+          : snapshot && date < snapshot.date
+            ? snapshot.date
+            : undefined;
       toast.show({
         message:
           status === 'skipped'
             ? `${title} skipped`
-            : savedText(title, loan?.balanceAsOf, date, today, 'confirmed'),
+            : savedText(title, coveredBy, date, today, 'confirmed'),
         actionLabel: 'Undo',
         onAction: () => void run(() => getWrites().update('entries', id, { status: 'pending' })),
       });

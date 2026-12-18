@@ -127,6 +127,7 @@ export const firstHistoryDateQuery = (db: Db) =>
     .where(
       and(
         counted,
+        ne(entries.kind, 'income'),
         or(isNull(entries.categoryId), ne(entries.categoryId, ASSET_PURCHASES_CATEGORY_ID)),
       ),
     );

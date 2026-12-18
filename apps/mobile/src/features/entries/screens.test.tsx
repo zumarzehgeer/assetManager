@@ -1,5 +1,6 @@
 import { addDays, localDate } from '@asset-manager/core';
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import { renderWithTheme } from '@/test/render';
 import { ThemeProvider } from '@/theme';
@@ -403,5 +404,23 @@ describe('Repeating entries', () => {
     mockEntries = [entry({ status: 'pending' })];
     await show(<EntriesScreen onOpen={jest.fn()} />);
     expect(screen.getByText('To confirm: Milk')).toBeOnTheScreen();
+  });
+});
+
+describe('Entries over a month change', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('moves on to the new month with the calendar', async () => {
+    jest.useFakeTimers({ now: new Date(2027, 0, 31, 12) });
+    const listen = jest.spyOn(AppState, 'addEventListener');
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.getByText('January 2027')).toBeOnTheScreen();
+
+    jest.setSystemTime(new Date(2027, 1, 1, 9));
+    await act(async () => {
+      for (const [, listener] of listen.mock.calls) listener('active');
+    });
+    expect(screen.getByText('February 2027')).toBeOnTheScreen();
+    listen.mockRestore();
   });
 });

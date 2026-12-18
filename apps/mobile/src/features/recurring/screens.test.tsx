@@ -25,6 +25,7 @@ let mockPending: object[] = [];
 let mockRules: object[] = [];
 let mockAssets: object[] = [];
 let mockLoans: object[] = [];
+let mockSnapshots: object[] = [];
 
 jest.mock('@/db', () => {
   const none: never[] = [];
@@ -40,6 +41,7 @@ jest.mock('@/db', () => {
     useLiabilities: () => mockLoans,
     useLiabilityPayments: () => none,
     usePendingEntries: () => mockPending,
+    useCashSnapshots: () => mockSnapshots,
     useRecurringRules: () => mockRules,
   };
 });
@@ -69,6 +71,7 @@ beforeEach(() => {
   mockRules = [];
   mockAssets = [];
   mockLoans = [];
+  mockSnapshots = [];
 });
 
 describe('pending entries', () => {
@@ -113,6 +116,58 @@ describe('confirming an EMI', () => {
     expect(
       screen.getByText('Bike confirmed. The balance from today already includes it'),
     ).toBeOnTheScreen();
+  });
+});
+
+describe('confirming something due before your balance', () => {
+  it('says that cash is unchanged', async () => {
+    mockPending = [{ ...pending, date: addDays(today, -4) }];
+    mockSnapshots = [{ date: today }];
+    await show(<PendingEntries onOpen={jest.fn()} />);
+    await press('Confirm Rent, 10000 rupees');
+    expect(
+      screen.getByText('Rent confirmed. The balance from today already includes it'),
+    ).toBeOnTheScreen();
+  });
+});
+
+describe('changing a rule that has something waiting', () => {
+  const waiting = { ...pending, recurringRuleId: 'r1' };
+
+  it('corrects the waiting entry too', async () => {
+    mockRules = [rule()];
+    mockPending = [waiting, { ...pending, id: 'other', recurringRuleId: 'r9' }];
+    await show(<RecurringFormScreen id="r1" onDone={jest.fn()} />);
+    await press('Delete last digit');
+    await press('5');
+    await press('Save');
+    expect(mockWrites.update).toHaveBeenCalledWith('entries', 'p1', {
+      kind: 'expense',
+      amountPaise: 1_000_500,
+      note: null,
+      ...links,
+    });
+    expect(mockWrites.update).not.toHaveBeenCalledWith('entries', 'other', expect.anything());
+  });
+
+  it('takes the waiting entry away with the rule, and Undo brings both back', async () => {
+    mockRules = [rule()];
+    mockPending = [waiting];
+    await show(<RecurringFormScreen id="r1" onDone={jest.fn()} />);
+    await press('Delete');
+    expect(mockWrites.remove).toHaveBeenCalledWith('entries', 'p1');
+    await press('Undo');
+    expect(mockWrites.restore).toHaveBeenCalledWith('entries', 'p1');
+    expect(mockWrites.restore).toHaveBeenCalledWith('recurringRules', 'r1');
+  });
+
+  it('says when Undo fails', async () => {
+    mockRules = [rule()];
+    mockWrites.restore.mockRejectedValueOnce(new Error('disk full'));
+    await show(<RecurringFormScreen id="r1" onDone={jest.fn()} />);
+    await press('Delete');
+    await press('Undo');
+    expect(screen.getByText("That didn't work. Try again.")).toBeOnTheScreen();
   });
 });
 

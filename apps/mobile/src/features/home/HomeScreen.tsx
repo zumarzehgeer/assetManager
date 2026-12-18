@@ -6,6 +6,7 @@ import {
   formatMonth,
   formatPercent,
   monthOf,
+  spokenINR,
   type DateString,
   type Month,
   type Runway,
@@ -141,7 +142,7 @@ function RunwaySummary({
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${answer.lead}: ${answer.value}. ${detail}`}
+        accessibilityLabel={`${answer.lead}: ${answer.value}. ${detail.replace(formatINR(runway.cashPaise), spokenINR(runway.cashPaise))}`}
         style={({ pressed }) => ({
           gap: spacing.sm,
           backgroundColor: pressed ? colors.accentSoft : 'transparent',

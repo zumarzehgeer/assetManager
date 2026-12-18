@@ -63,8 +63,27 @@ describe('queries', () => {
 
   it('finds the same history start as core does', async () => {
     const [found] = await firstHistoryDateQuery(await seeded());
-    expect(found?.date).toBe('2026-10-31');
+    expect(found?.date).toBe('2026-11-30');
     expect(found?.date).toBe(firstHistoryDate(ROWS));
+  });
+
+  it('does not start your history at backdated income', async () => {
+    const { db } = await openTestDb();
+    const rows = [
+      row({ kind: 'income', date: '2026-09-01', categoryId: null, assetId: 'fd' }),
+      row({ date: '2026-12-18' }),
+    ];
+    await db.insert(entries).values(
+      rows.map((r) => ({
+        ...r,
+        updatedAt: r.createdAt,
+        recurringRuleId: null,
+        note: null,
+      })),
+    );
+    const [found] = await firstHistoryDateQuery(db);
+    expect(found?.date).toBe('2026-12-18');
+    expect(firstHistoryDate(rows)).toBe('2026-12-18');
   });
 
   it('has no history start with no entries', async () => {

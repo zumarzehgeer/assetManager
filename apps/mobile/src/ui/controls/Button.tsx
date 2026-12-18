@@ -23,7 +23,7 @@ interface VariantColors {
 
 const variantColors: Record<ButtonVariant, VariantColors> = {
   primary: { background: 'accent', text: 'onAccent' },
-  secondary: { background: 'surface', text: 'text', border: 'border' },
+  secondary: { background: 'surface', text: 'text', border: 'borderStrong' },
   ghost: { background: 'transparent', text: 'accent' },
   destructive: { background: 'transparent', text: 'negative', border: 'negative' },
 };

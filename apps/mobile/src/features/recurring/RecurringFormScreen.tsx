@@ -6,6 +6,7 @@ import {
   generatedThroughKey,
   getWrites,
   setSetting,
+  usePendingEntries,
   useRecurringRules,
   type SyncRecord,
 } from '@/db';
@@ -82,6 +83,9 @@ function RuleForm({
   const [problem, setProblem] = useState<string>();
   // Every button here leaves the screen, so only the first tap counts.
   const leave = useAction({ once: true, onError: () => setProblem(SAVE_FAILED) });
+  const undo = useAction();
+  // What this rule has waiting to be confirmed follows any change to it.
+  const waiting = (usePendingEntries() ?? []).filter((e) => e.recurringRuleId === rule?.id);
 
   const keep = rule ? linkedId(rule) : null;
   const targets = targetsFor(kind, lookup, keep);
@@ -111,10 +115,18 @@ function RuleForm({
         if (values.dayOfMonth !== rule.dayOfMonth) {
           await setSetting(generatedThroughKey(rule.id), addDays(`${monthOf(today)}-01`, -1));
         }
-        await getWrites().update('recurringRules', rule.id, {
-          ...values,
-          ...(target ? linksFor(target) : {}),
-        });
+        const links = target
+          ? linksFor(target)
+          : {
+              categoryId: rule.categoryId,
+              assetId: rule.assetId,
+              liabilityId: rule.liabilityId,
+            };
+        await getWrites().update('recurringRules', rule.id, { ...values, ...links });
+        for (const { id } of waiting) {
+          const { amountPaise, note } = values;
+          await getWrites().update('entries', id, { kind, amountPaise, note, ...links });
+        }
       } else if (target) {
         await getWrites().create('recurringRules', {
           ...values,
@@ -143,11 +155,16 @@ function RuleForm({
     void leave(async () => {
       if (!rule) return;
       await getWrites().remove('recurringRules', rule.id);
+      for (const { id } of waiting) await getWrites().remove('entries', id);
       onDone();
       toast.show({
         message: 'Repeating entry deleted',
         actionLabel: 'Undo',
-        onAction: () => void getWrites().restore('recurringRules', rule.id),
+        onAction: () =>
+          void undo(async () => {
+            for (const { id } of waiting) await getWrites().restore('entries', id);
+            await getWrites().restore('recurringRules', rule.id);
+          }),
       });
     });
 
