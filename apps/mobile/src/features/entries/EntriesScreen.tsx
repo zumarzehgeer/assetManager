@@ -1,5 +1,12 @@
 /** Every entry of a month, grouped by day, with filters (plan section 10). */
-import { addMonths, formatDay, formatMonth, monthOf, type Month } from '@asset-manager/core';
+import {
+  addMonths,
+  formatDay,
+  formatMonth,
+  lastDayOfMonth,
+  monthOf,
+  type Month,
+} from '@asset-manager/core';
 import { List, SearchX } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { ScrollView, SectionList, View } from 'react-native';
@@ -18,6 +25,7 @@ import {
   type EntryFilter,
   type Lookup,
 } from './model';
+import { QuickAddSheet } from './QuickAddSheet';
 import { SpendingCompare } from './SpendingCompare';
 import { useDeleteEntry } from './useDeleteEntry';
 import { useLookup } from './useLookup';
@@ -35,6 +43,8 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
   const [filter, setFilter] = useState<EntryFilter>(NO_FILTER);
   const entries = useEntries(month);
   const [comparing, setComparing] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [adding, setAdding] = useState(false);
   const lookup = useLookup();
   const remove = useDeleteEntry();
 
@@ -44,6 +54,12 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
     setMonth(next >= monthOf(today) ? null : next);
     // The category you filtered by may not appear in another month.
     change({ categoryId: null });
+  };
+
+  // Closing takes the filters with it, so nothing is hidden by something out of sight.
+  const toggleFinding = () => {
+    if (finding) change({ categoryId: null, search: '' });
+    setFinding(!finding);
   };
 
   const header = (
@@ -64,27 +80,38 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
           />
         ))}
       </ChipRow>
-      {lookup ? (
-        <CategoryChips
-          lookup={lookup}
-          used={filterEntries(entries ?? [], { ...NO_FILTER, kind: filter.kind })}
-          selected={filter.categoryId}
-          onSelect={(categoryId) => change({ categoryId })}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <Button
+          label={finding ? 'Close search and filter' : 'Search and filter'}
+          variant="ghost"
+          onPress={toggleFinding}
         />
+        <Button
+          label={comparing ? 'Hide comparison' : 'Compare with last month'}
+          variant="ghost"
+          onPress={() => setComparing(!comparing)}
+        />
+      </View>
+      {finding ? (
+        <>
+          {lookup ? (
+            <CategoryChips
+              lookup={lookup}
+              used={filterEntries(entries ?? [], { ...NO_FILTER, kind: filter.kind })}
+              selected={filter.categoryId}
+              onSelect={(categoryId) => change({ categoryId })}
+            />
+          ) : null}
+          <TextField
+            label="Search notes"
+            value={filter.search}
+            onChangeText={(search) => change({ search })}
+          />
+        </>
       ) : null}
-      <Button
-        label={comparing ? 'Hide comparison' : 'Compare with last month'}
-        variant="ghost"
-        onPress={() => setComparing(!comparing)}
-      />
       {comparing && entries && lookup ? (
         <SpendingCompare month={month} entries={entries} lookup={lookup} />
       ) : null}
-      <TextField
-        label="Search notes"
-        value={filter.search}
-        onChangeText={(search) => change({ search })}
-      />
     </View>
   );
 
@@ -95,7 +122,9 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
     <EmptyState
       icon={List}
       title={`Nothing in ${formatMonth(month)}`}
-      message="Tap + to add what you spend and earn."
+      message="What you spend and earn shows up here."
+      actionLabel="Add entry"
+      onAction={() => setAdding(true)}
     />
   ) : (
     <EmptyState
@@ -106,44 +135,54 @@ export function EntriesScreen({ onOpen }: EntriesScreenProps) {
     />
   );
 
+  const current = monthOf(today);
+
   return (
-    <SectionList
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingBottom: spacing.xxxl * 3 }}
-      sections={loaded ? days : []}
-      keyExtractor={(entry) => entry.id}
-      // An element rather than a component, so typing in the search box keeps its focus.
-      ListHeaderComponent={header}
-      ListEmptyComponent={empty}
-      keyboardShouldPersistTaps="handled"
-      renderSectionHeader={({ section }) => (
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            gap: spacing.md,
-            paddingHorizontal: spacing.lg,
-            paddingVertical: spacing.sm,
-            backgroundColor: colors.bg,
-          }}
-        >
-          <Text variant="label" color="textMuted" accessibilityRole="header">
-            {formatDay(section.date, today)}
-          </Text>
-          <Money paise={section.netPaise} kind="net" variant="label" />
-        </View>
-      )}
-      renderItem={({ item }) =>
-        lookup ? (
-          <EntryRow
-            entry={item}
-            lookup={lookup}
-            onOpen={onOpen}
-            onDelete={(id) => void remove(id)}
-          />
-        ) : null
-      }
-    />
+    <View style={{ flex: 1 }}>
+      <SectionList
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        contentContainerStyle={{ paddingBottom: spacing.xxxl * 3 }}
+        sections={loaded ? days : []}
+        keyExtractor={(entry) => entry.id}
+        // An element rather than a component, so typing in the search box keeps its focus.
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        keyboardShouldPersistTaps="handled"
+        renderSectionHeader={({ section }) => (
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              gap: spacing.md,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+              backgroundColor: colors.bg,
+            }}
+          >
+            <Text variant="label" color="textMuted" accessibilityRole="header">
+              {formatDay(section.date, today)}
+            </Text>
+            <Money paise={section.netPaise} kind="net" variant="label" />
+          </View>
+        )}
+        renderItem={({ item }) =>
+          lookup ? (
+            <EntryRow
+              entry={item}
+              lookup={lookup}
+              onOpen={onOpen}
+              onDelete={(id) => void remove(id)}
+            />
+          ) : null
+        }
+      />
+      {/* On a past month, the new entry starts in that month, or it would not appear here. */}
+      <QuickAddSheet
+        visible={adding}
+        onClose={() => setAdding(false)}
+        startDate={month < current ? lastDayOfMonth(month) : undefined}
+      />
+    </View>
   );
 }
 

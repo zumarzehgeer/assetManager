@@ -1,23 +1,29 @@
 /**
  * Quick add (plan section 10): type an amount, tap what it was for, done. Two actions, with
- * Undo instead of a confirmation.
+ * Undo instead of a confirmation. What it was for sits right under the keypad; the date and
+ * note are folded away, and one of the last entries can fill the form again.
  */
 import {
   addDays,
   isCounted,
   formatDay,
   parseRupeesToPaise,
+  spokenINR,
+  type DateString,
   type EntryKind,
 } from '@asset-manager/core';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { CalendarDays } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Pressable, View, type ScrollViewInstance } from 'react-native';
 
 import { useEntriesSince } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
   AmountKeypad,
+  Chip,
   DateField,
+  keypadText,
   LedgerRow,
   Money,
   SAVE_FAILED,
@@ -32,13 +38,14 @@ import {
   describeEntry,
   kindLabel,
   KINDS,
+  linkedId,
   linksFor,
   moneyKind,
   recentFirst,
   savedText,
   targetsFor,
 } from './model';
-import type { Target } from './model';
+import type { ListedEntry, Target } from './model';
 import { TargetPicker } from './TargetPicker';
 import { useAddEntry } from './useAddEntry';
 import { useLookup } from './useLookup';
@@ -50,18 +57,34 @@ const LAST_SHOWN = 5;
 export interface QuickAddSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** The day a new entry starts on, if not today. */
+  startDate?: DateString;
 }
 
-export function QuickAddSheet({ visible, onClose }: QuickAddSheetProps) {
+export function QuickAddSheet({ visible, onClose, startDate }: QuickAddSheetProps) {
+  const scroll = useRef<ScrollViewInstance>(null);
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <Sheet visible={visible} onClose={onClose} scrollRef={scroll}>
       {/* Mounted only while open, so every visit starts empty. */}
-      {visible ? <QuickAddForm onSaved={onClose} /> : null}
+      {visible ? (
+        <QuickAddForm
+          onSaved={onClose}
+          startDate={startDate}
+          onFilled={() => scroll.current?.scrollTo({ y: 0 })}
+        />
+      ) : null}
     </Sheet>
   );
 }
 
-export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
+export interface QuickAddFormProps {
+  onSaved: () => void;
+  startDate?: DateString;
+  /** The form was just filled from below, so its top should be in view. */
+  onFilled?: () => void;
+}
+
+export function QuickAddForm({ onSaved, startDate, onFilled }: QuickAddFormProps) {
   const { spacing } = useTheme();
   const add = useAddEntry();
   const today = useToday();
@@ -70,7 +93,11 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
   const [kind, setKind] = useState<EntryKind>('expense');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
-  const [date, setDate] = useState(today);
+  const [date, setDate] = useState(startDate ?? today);
+  // Open from the start for another day, so it is seen before saving.
+  const [detailed, setDetailed] = useState(date !== today);
+  /** What the entry being repeated was for. */
+  const [repeating, setRepeating] = useState<string | null>(null);
   const [problem, setProblem] = useState<string>();
   const run = useAction({ once: true, onError: () => setProblem(SAVE_FAILED) });
 
@@ -99,9 +126,20 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
     );
   };
 
+  const fill = (e: ListedEntry) => {
+    setKind(e.kind);
+    setAmount(keypadText(e.amountPaise));
+    setNote(e.note ?? '');
+    setRepeating(linkedId(e));
+    setProblem(undefined);
+    onFilled?.();
+  };
+
   // Not what is still to be confirmed, or was skipped: that money hasn't moved.
   const last = (recent ?? []).filter(isCounted).slice(0, LAST_SHOWN);
   const targets = lookup ? recentFirst(targetsFor(kind, lookup), recent ?? []) : [];
+
+  const repeatTarget = targets.find((t) => t.id === repeating);
 
   return (
     <View style={{ gap: spacing.lg }}>
@@ -110,6 +148,7 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
         value={kind}
         onChange={(next) => {
           setKind(next);
+          setRepeating(null);
           setProblem(undefined);
         }}
         accessibilityLabel="Kind of entry"
@@ -126,23 +165,58 @@ export function QuickAddForm({ onSaved }: { onSaved: () => void }) {
           {problem}
         </Text>
       ) : null}
-      <TextField label="Note (optional)" value={note} onChangeText={setNote} maxLength={500} />
-      <DateField value={date} today={today} onChange={setDate} />
-      {lookup ? <TargetPicker key={kind} kind={kind} targets={targets} onPick={save} /> : null}
+      {repeatTarget && !problem ? (
+        <Text color="textMuted" accessibilityLiveRegion="polite">
+          Tap {repeatTarget.label} to save it.
+        </Text>
+      ) : null}
+      {lookup ? (
+        <TargetPicker
+          key={kind}
+          kind={kind}
+          targets={targets}
+          selectedId={repeating}
+          onPick={save}
+        />
+      ) : null}
+      {detailed ? (
+        <>
+          <TextField label="Note (optional)" value={note} onChangeText={setNote} maxLength={500} />
+          <DateField value={date} today={today} onChange={setDate} />
+        </>
+      ) : (
+        <View style={{ alignItems: 'flex-start' }}>
+          <Chip
+            label={`${formatDay(date, today)}, ${note.trim() || 'add note'}`}
+            icon={CalendarDays}
+            onPress={() => setDetailed(true)}
+          />
+        </View>
+      )}
       {lookup && last.length > 0 ? (
         <View>
           <Text variant="label" color="textMuted">
-            Last entries
+            Last entries. Tap one to use it again.
           </Text>
-          {last.map((e) => (
-            <LedgerRow
-              key={e.id}
-              label={describeEntry(e, lookup).title}
-              note={formatDay(e.date, today)}
-              value={<Money paise={e.amountPaise} kind={moneyKind(e.kind)} />}
-              ruled
-            />
-          ))}
+          {last.map((e) => {
+            const { title } = describeEntry(e, lookup);
+            return (
+              <Pressable
+                key={e.id}
+                onPress={() => fill(e)}
+                accessibilityRole="button"
+                accessibilityLabel={`Use again: ${title}, ${spokenINR(e.amountPaise)}, ${formatDay(e.date, today)}`}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              >
+                <LedgerRow
+                  label={title}
+                  note={formatDay(e.date, today)}
+                  value={<Money paise={e.amountPaise} kind={moneyKind(e.kind)} />}
+                  ruled
+                />
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
     </View>
