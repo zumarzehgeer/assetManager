@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
@@ -6,6 +6,7 @@ import {
   PanResponder,
   Pressable,
   ScrollView,
+  type ScrollViewInstance,
   StyleSheet,
   View,
 } from 'react-native';
@@ -20,6 +21,8 @@ export interface SheetProps {
   onClose: () => void;
   title?: string;
   children: ReactNode;
+  /** To move the contents, for example back to the top. */
+  scrollRef?: Ref<ScrollViewInstance>;
 }
 
 /** How far the handle must be dragged down (or flicked) before the sheet closes. */
@@ -30,7 +33,7 @@ const CLOSE_VELOCITY = 0.8;
  * Bottom sheet for Quick add and forms. Close it by dragging the handle down,
  * tapping the dimmed area, or pressing Back.
  */
-export function Sheet({ visible, onClose, title, children }: SheetProps) {
+export function Sheet({ visible, onClose, title, children, scrollRef }: SheetProps) {
   const { colors, radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
@@ -108,6 +111,7 @@ export function Sheet({ visible, onClose, title, children }: SheetProps) {
             ) : null}
           </View>
           <ScrollView
+            ref={scrollRef}
             style={styles.body}
             contentContainerStyle={{ gap: spacing.lg }}
             keyboardShouldPersistTaps="handled"

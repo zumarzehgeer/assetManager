@@ -7,15 +7,9 @@ not from watching the app on a phone, so check each one on your phone before we 
 
 ## Do first: daily logging
 
-These affect what you do every day. If logging feels slow, it stops happening.
-
-| #   | What gets in the way                                                                                                                                       | Change                                                                             | Size |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---- |
-| 1   | In Quick add, the categories come after the keypad, note and date. Tapping a category is what saves, and you may have to scroll to reach it.               | Put categories right under the keypad. Fold note and date into one small row.      | M    |
-| 2   | "Type an amount first" appears near the keypad, which can be off screen when you have scrolled down to a category.                                         | Show the message next to the categories too, or keep the amount pinned at the top. | S    |
-| 3   | A purchase you make often still needs the amount, the category and sometimes the same note.                                                                | Tap one of "Last entries" to fill the form with it.                                | S    |
-| 4   | A month with nothing in it on Entries says "Tap + to add" but has no button of its own. + also dates the entry today, so it does not show on a past month. | Add an "Add entry" button that opens Quick add, dated in that month.               | S    |
-| 5   | On Entries, the month, two rows of filters, the comparison button and search all sit above the list.                                                       | Put search and category filters behind one button.                                 | M    |
+Done (items 1 to 5): categories sit right under Quick add's keypad, with date and note
+folded into one row; tapping a last entry fills the form; an empty month has an "Add entry"
+button; and Entries keeps category filters and search behind one button.
 
 ## Then: understanding the numbers
 

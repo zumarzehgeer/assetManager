@@ -134,12 +134,33 @@ describe('Quick add', () => {
   it('saves the note and an earlier date', async () => {
     await show(<QuickAddForm onSaved={jest.fn()} />);
     await type(['9']);
+    await fireEvent.press(screen.getByText('Today, add note'));
     await fireEvent.changeText(screen.getByLabelText('Note (optional)'), '  Tea  ');
     await press('Yesterday');
     await press('Rent');
     expect(mockWrites.create).toHaveBeenCalledWith(
       'entries',
       expect.objectContaining({ note: 'Tea', date: addDays(today, -1), categoryId: 'rent' }),
+    );
+  });
+
+  it('fills the form from one of your last entries, ready to save with one tap', async () => {
+    mockEntries = [entry({ date: addDays(today, -3) })];
+    await show(<QuickAddForm onSaved={jest.fn()} />);
+    await press('Income');
+    await fireEvent.press(screen.getByRole('button', { name: /^Use again: Groceries/ }));
+    expect(screen.getByText('Tap Groceries to save it.')).toBeOnTheScreen();
+    expect(mockWrites.create).not.toHaveBeenCalled();
+    await press('Groceries');
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'entries',
+      expect.objectContaining({
+        kind: 'expense',
+        amountPaise: 45_050,
+        note: 'Milk',
+        categoryId: 'food',
+        date: today,
+      }),
     );
   });
 
@@ -176,6 +197,7 @@ describe('Entries', () => {
   it('keeps the chip of the category you filtered by, even with no entries left', async () => {
     mockEntries = [entry(), entry({ id: 'e2', categoryId: 'rent', note: 'May' })];
     const view = await show(<EntriesScreen onOpen={jest.fn()} />);
+    await press('Search and filter');
     await press('Groceries');
     expect(screen.queryByText('May')).toBeNull();
 
@@ -216,15 +238,42 @@ describe('Entries', () => {
   it('says when a search matches nothing, and clears it', async () => {
     mockEntries = [entry()];
     await show(<EntriesScreen onOpen={jest.fn()} />);
+    await press('Search and filter');
     await fireEvent.changeText(screen.getByLabelText('Search notes'), 'petrol');
     expect(screen.getByText('No entries match')).toBeOnTheScreen();
     await fireEvent.press(screen.getByText('Clear filters'));
     expect(screen.getByText('Milk')).toBeOnTheScreen();
   });
 
-  it('tells you how to start when a month is empty', async () => {
+  it('offers to add an entry when a month is empty', async () => {
     await show(<EntriesScreen onOpen={jest.fn()} />);
-    expect(screen.getByText('Tap + to add what you spend and earn.')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Amount: empty')).toBeNull();
+    await press('Add entry');
+    expect(screen.getByLabelText('Amount: empty')).toBeOnTheScreen();
+  });
+
+  it('dates an entry added from a past month in that month', async () => {
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    await press('Previous month');
+    await press('Add entry');
+    await type(['5']);
+    await press('Rent');
+    const lastDay = addDays(`${today.slice(0, 7)}-01`, -1);
+    expect(mockWrites.create).toHaveBeenCalledWith(
+      'entries',
+      expect.objectContaining({ date: lastDay }),
+    );
+  });
+
+  it('keeps search and categories behind one button, and drops them when closed', async () => {
+    mockEntries = [entry()];
+    await show(<EntriesScreen onOpen={jest.fn()} />);
+    expect(screen.queryByLabelText('Search notes')).toBeNull();
+    await press('Search and filter');
+    await fireEvent.changeText(screen.getByLabelText('Search notes'), 'petrol');
+    await press('Close search and filter');
+    expect(screen.queryByLabelText('Search notes')).toBeNull();
+    expect(screen.getByText('Milk')).toBeOnTheScreen();
   });
 });
 
