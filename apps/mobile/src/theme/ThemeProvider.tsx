@@ -29,7 +29,7 @@ const ThemeContext = createContext<Theme | null>(null);
 
 interface ThemeProviderProps {
   children: ReactNode;
-  /** Mainly for tests and the Design system screen. Saved to settings in Phase 3. */
+  /** Mainly for tests and the Design system screen. The app passes the saved choice. */
   initialPreference?: ThemePreference;
 }
 

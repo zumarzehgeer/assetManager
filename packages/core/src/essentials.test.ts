@@ -36,6 +36,12 @@ describe('firstHistoryDate', () => {
     ];
     expect(firstHistoryDate(entries)).toBe('2026-12-20');
   });
+
+  // Averages are of spending, so backfilled income would leave months that look free.
+  it('ignores backdated income', () => {
+    const entries = [assetIncome('2026-09-01', 1, 'fd'), expense('2026-12-18', 1)];
+    expect(firstHistoryDate(entries)).toBe('2026-12-18');
+  });
 });
 
 describe('essentialCost', () => {

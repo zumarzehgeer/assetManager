@@ -1,5 +1,5 @@
 /** Every asset, the best earner of the last 12 months first (plan section 10). */
-import { annualYield, formatINR, rankAssets, rankingStart } from '@asset-manager/core';
+import { annualYield, formatINR, rankAssets, rankingStart, spokenINR } from '@asset-manager/core';
 import { Plus, Wallet } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -83,6 +83,7 @@ export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
                     title={asset.name}
                     subtitle={`${ASSET_TYPE_LABELS[asset.type]}, ${earned.toLowerCase()}. This month ${formatINR(thisMonthNetPaise, { sign: 'always' })}`}
                     subtitleLines={2}
+                    accessibilityLabel={`${asset.name}, ${ASSET_TYPE_LABELS[asset.type]}, ${earned.toLowerCase()}. Last 12 months ${spokenINR(yearNetPaise)}, this month ${spokenINR(thisMonthNetPaise)}`}
                     trailing={<Money paise={yearNetPaise} kind="net" />}
                     onPress={() => onOpen(asset.id)}
                     divider={i < rows.length - 1}

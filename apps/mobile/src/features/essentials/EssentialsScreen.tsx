@@ -3,6 +3,7 @@ import {
   addMonths,
   essentialCost,
   formatINR,
+  spokenINR,
   historyStartMonth,
   monthOf,
   type EssentialItem,
@@ -35,9 +36,12 @@ import {
 import { canBeEssential } from './canBeEssential';
 
 /** "Budget ₹7,000, usually ₹6,200": the two figures side by side. */
-function amountsText({ budgetPaise, averagePaise }: EssentialItem): string {
-  const budget = budgetPaise === null ? null : `Budget ${formatINR(budgetPaise)}`;
-  const usual = averagePaise === null ? null : `usually ${formatINR(averagePaise)}`;
+function amountsText(
+  { budgetPaise, averagePaise }: EssentialItem,
+  format: (paise: Paise) => string = formatINR,
+): string {
+  const budget = budgetPaise === null ? null : `Budget ${format(budgetPaise)}`;
+  const usual = averagePaise === null ? null : `usually ${format(averagePaise)}`;
   if (budget && usual) return `${budget}, ${usual}`;
   if (budget) return budget;
   return usual ? `No budget, ${usual}` : 'Tap to add a monthly amount';
@@ -97,6 +101,7 @@ export function EssentialsScreen() {
                 icon={categoryIcon(categories.find((c) => c.id === item.id)?.icon ?? '')}
                 title={item.label}
                 subtitle={amountsText(item)}
+                accessibilityLabel={`${item.label}, ${spokenINR(item.paise)}. ${amountsText(item, spokenINR)}`}
                 trailing={<Money paise={item.paise} />}
                 onPress={() => setEditingId(item.id)}
                 divider={i < cost.items.length - 1}

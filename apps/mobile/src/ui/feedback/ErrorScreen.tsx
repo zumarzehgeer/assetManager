@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react-native';
 import { View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { useTheme, ICON_STROKE } from '@/theme';
 
 import { Button } from '../controls/Button';
 import { Text } from '../primitives/Text';
@@ -24,7 +24,7 @@ export function ErrorScreen({ onRetry }: ErrorScreenProps) {
         backgroundColor: colors.bg,
       }}
     >
-      <TriangleAlert size={40} color={colors.warning} />
+      <TriangleAlert size={40} strokeWidth={ICON_STROKE} color={colors.warning} />
       <Text variant="title" align="center">
         Something went wrong
       </Text>

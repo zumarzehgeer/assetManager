@@ -10,7 +10,7 @@ A personal finance app for Android. You log what you spend and what each asset e
 
 - **Net cash flow**: income minus all spending for the month
 - **Freedom ratio**: what your assets earn (after their costs) divided by your essential spending
-- **Runway**: how many months your cash lasts at your current spending
+- **Runway**: how many months your cash lasts on your essentials alone, or at your usual spending
 - **Per asset**: net income, yearly yield and payback progress
 
 ## Tech
@@ -76,4 +76,4 @@ In development builds, **More → Design system** shows every UI component in li
 
 ## Privacy
 
-Your data is yours: you can export it as CSV at any time and delete your account from inside the app. No ads, and no selling or sharing of data.
+Your data is yours: you can export it as CSV at any time There are no accounts yet: your data stays on your phone. No ads, and no selling or sharing of data.

@@ -71,7 +71,7 @@ export function ListRow({
             justifyContent: 'center',
           }}
         >
-          <Icon size={18} strokeWidth={ICON_STROKE} color={colors.accent} />
+          <Icon size={20} strokeWidth={ICON_STROKE} color={colors.accent} />
         </View>
       ) : null}
       <View style={{ flex: 1, gap: 2 }}>

@@ -31,7 +31,7 @@ export function Chip({ label, icon: Icon, selected = false, onPress }: ChipProps
         paddingHorizontal: spacing.md,
         borderRadius: radius.full,
         borderWidth: 1,
-        borderColor: selected ? colors.accent : colors.border,
+        borderColor: selected ? colors.accent : colors.borderStrong,
         backgroundColor: selected ? colors.accentSoft : colors.surface,
         opacity: pressed ? 0.85 : 1,
       })}
