@@ -14,6 +14,7 @@ export default function HomeRoute() {
       onOpenEssential={(id) => router.push({ pathname: '/essentials', params: { edit: id } })}
       onOpenLiabilities={() => router.push('/liabilities')}
       onAddAsset={() => router.push('/asset-form')}
+      onOpenBackup={() => router.push('/settings')}
       onOpenEntry={(id) => router.push({ pathname: '/entry/[id]', params: { id } })}
     />
   );

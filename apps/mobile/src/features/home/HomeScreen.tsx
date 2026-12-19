@@ -1,5 +1,6 @@
 /** "Are my assets paying for my life yet?", then the month's money and the runway. */
 import {
+  addDays,
   addMonths,
   formatDay,
   formatINR,
@@ -11,7 +12,7 @@ import {
   type Month,
   type Runway,
 } from '@asset-manager/core';
-import { RefreshCw, Wallet } from 'lucide-react-native';
+import { Download, RefreshCw, Wallet } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -21,6 +22,8 @@ import {
   useEntriesSince,
   useFirstHistoryDate,
   useLiabilities,
+  useSetting,
+  LAST_EXPORT,
 } from '@/db';
 import { PendingEntries } from '@/features/recurring';
 import { describeRunway, useRunway } from '@/features/runway';
@@ -50,7 +53,12 @@ export interface HomeScreenProps {
   onOpenEssential: (id: string) => void;
   onOpenLiabilities: () => void;
   onAddAsset: () => void;
+  /** Where the export is. */
+  onOpenBackup: () => void;
 }
+
+/** A reminder comes this long after the last export, or after you started. */
+const BACKUP_EVERY_DAYS = 7;
 
 export function HomeScreen({
   onSetUpEssentials,
@@ -60,6 +68,7 @@ export function HomeScreen({
   onOpenEssential,
   onOpenLiabilities,
   onAddAsset,
+  onOpenBackup,
 }: HomeScreenProps) {
   const { spacing } = useTheme();
   const today = useToday();
@@ -76,6 +85,10 @@ export function HomeScreen({
   const runway = useRunway(today);
   const assets = useAssets();
   const owes = useLiabilities()?.some((l) => l.isActive);
+  const lastExport = useSetting(LAST_EXPORT);
+  // Not until both are known, so it never flashes up and goes again.
+  const unsavedSince = lastExport === undefined ? undefined : (lastExport ?? firstHistoryDate);
+  const backupDue = !!unsavedSince && addDays(unsavedSince, BACKUP_EVERY_DAYS) <= today;
 
   const numbers = useMemo(
     () =>
@@ -148,6 +161,15 @@ export function HomeScreen({
       ) : null}
 
       {isCurrent ? <PendingEntries onOpen={onOpenEntry} /> : null}
+
+      {isCurrent && backupDue ? (
+        <Highlight
+          icon={Download}
+          label="Time to back up your data"
+          detail={lastExport ? `Last export: ${formatDay(lastExport, today)}` : 'Not exported yet'}
+          onPress={onOpenBackup}
+        />
+      ) : null}
     </Screen>
   );
 }

@@ -1,10 +1,11 @@
 /** Theme, app lock, export and about (plan section 10). Accounts and sync come later. */
+import { formatDay } from '@asset-manager/core';
 import Constants from 'expo-constants';
 import { Download } from 'lucide-react-native';
 import { useState } from 'react';
 
-import { setSetting, THEME } from '@/db';
-import { PinSetup, useAppLock } from '@/features/lock';
+import { LAST_EXPORT, setSetting, THEME, useSetting } from '@/db';
+import { ConfirmIdentity, PinSetup, useAppLock } from '@/features/lock';
 import { useToday } from '@/lib';
 import { useTheme, type ThemePreference } from '@/theme';
 import {
@@ -16,6 +17,7 @@ import {
   Switch,
   Text,
   useAction,
+  useToast,
 } from '@/ui';
 
 import { shareExport } from './shareExport';
@@ -31,7 +33,12 @@ export function SettingsScreen() {
   const today = useToday();
   const lock = useAppLock();
   const run = useAction();
+  const toast = useToast();
+  const lastExport = useSetting(LAST_EXPORT);
   const [choosingPin, setChoosingPin] = useState(false);
+  /** What you are being asked to prove who you are for. */
+  const [asking, setAsking] = useState<'off' | 'change' | null>(null);
+  const [changing, setChanging] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const exportData = () =>
@@ -39,6 +46,8 @@ export function SettingsScreen() {
       setExporting(true);
       try {
         await shareExport(today);
+        // Android doesn't say whether it was then sent anywhere, only that it was made.
+        await setSetting(LAST_EXPORT, today);
       } finally {
         setExporting(false);
       }
@@ -66,10 +75,40 @@ export function SettingsScreen() {
           onValueChange={(on) => {
             if (on) return setChoosingPin(true);
             setChoosingPin(false);
-            if (lock.enabled) void run(lock.disable);
+            setChanging(false);
+            if (lock.enabled) setAsking('off');
           }}
         />
         {choosingPin && !lock.enabled ? <PinSetup onDone={() => setChoosingPin(false)} /> : null}
+        {lock.enabled && !asking && !changing ? (
+          <Button label="Change PIN" variant="secondary" onPress={() => setAsking('change')} />
+        ) : null}
+        {lock.enabled && asking ? (
+          <ConfirmIdentity
+            // A new question for each reason, so a fingerprint is offered again.
+            key={asking}
+            reason={
+              asking === 'off'
+                ? 'To turn the lock off, enter your PIN.'
+                : 'To change your PIN, enter the one you have.'
+            }
+            onConfirmed={() => {
+              setAsking(null);
+              if (asking === 'off') void run(lock.disable);
+              else setChanging(true);
+            }}
+            onCancel={() => setAsking(null)}
+          />
+        ) : null}
+        {lock.enabled && changing ? (
+          <PinSetup
+            changing
+            onDone={() => {
+              setChanging(false);
+              toast.show({ message: 'PIN changed' });
+            }}
+          />
+        ) : null}
       </Card>
 
       <SectionHeader title="Your data" />
@@ -81,6 +120,13 @@ export function SettingsScreen() {
         <Text variant="caption" color="textMuted">
           One zip of spreadsheet files (CSV). Anyone you send it to can read it.
         </Text>
+        {lastExport === undefined ? null : (
+          <Text variant="caption" color="textMuted">
+            {lastExport === null
+              ? 'Not exported yet.'
+              : `Last export: ${formatDay(lastExport, today)}.`}
+          </Text>
+        )}
         <Button
           label="Export to CSV"
           icon={Download}

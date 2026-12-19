@@ -31,11 +31,8 @@ in a menu.
 
 ## Safety and trust
 
-| #   | What gets in the way                                                              | Change                                                         | Size |
-| --- | --------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---- |
-| 15  | To change your PIN you have to turn the lock off and on again.                    | Add "Change PIN" in Settings.                                  | S    |
-| 16  | Anyone holding your unlocked phone can switch the lock off without the PIN.       | Ask for the PIN or fingerprint before turning it off.          | S    |
-| 17  | Your phone is the only full copy of your data, and nothing reminds you to export. | Show the last export date, and a gentle reminder after a week. | S    |
+Done (items 15 to 17): Settings has "Change PIN"; changing it or turning the lock off asks who
+you are first; and Settings shows the last export, with a reminder on Home after a week.
 
 ## Finding your way around
 

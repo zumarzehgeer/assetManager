@@ -5,6 +5,7 @@ export * from './hooks';
 export { OTHER_EXPENSE_CATEGORY_ID } from './seed';
 export {
   generatedThroughKey,
+  LAST_EXPORT,
   ONBOARDING_DONE,
   THEME,
   TOUR_DONE,
