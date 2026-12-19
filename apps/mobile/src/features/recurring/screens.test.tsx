@@ -1,5 +1,5 @@
 /** Recurring rules and pending entries against a stand-in database. */
-import { addDays, localDate } from '@asset-manager/core';
+import { addDays, localDate, addMonths, formatDay, lastDayOfMonth } from '@asset-manager/core';
 import { fireEvent, screen } from '@testing-library/react-native';
 
 import { renderWithTheme } from '@/test/render';
@@ -201,7 +201,8 @@ describe('recurring', () => {
   it('asks about this month again when the day is moved earlier', async () => {
     mockRules = [rule({ dayOfMonth: 20 })];
     await show(<RecurringFormScreen id="r1" onDone={jest.fn()} />);
-    await fireEvent.changeText(screen.getByLabelText('Day of the month'), '5');
+    await press('Repeats on the 20th of each month');
+    await press('Day 5');
     await press('Save');
     expect(mockSetSetting).toHaveBeenCalledWith(
       'generated_through:r1',
@@ -226,16 +227,29 @@ describe('recurring', () => {
     expect(screen.getByText('Stopped, on the 5th of each month')).toBeOnTheScreen();
   });
 
+  it('says when a new rule will first ask, before you save it', async () => {
+    await show(<RecurringFormScreen onDone={jest.fn()} />);
+    const open = () => fireEvent.press(screen.getByRole('button', { name: /^Repeats on/ }));
+    await open();
+    await press('Last day');
+    const end = lastDayOfMonth(today.slice(0, 7));
+    expect(screen.getByText(`First one: ${formatDay(end, today)}`)).toBeOnTheScreen();
+    // A day already gone by this month waits for the next one.
+    if (today.slice(8) !== '01') {
+      await open();
+      await press('Day 1');
+      const next = `${addMonths(today.slice(0, 7), 1)}-01`;
+      expect(screen.getByText(`First one: ${formatDay(next, today)}`)).toBeOnTheScreen();
+    }
+  });
+
   it('adds a rule starting today', async () => {
     const onDone = jest.fn();
     await show(<RecurringFormScreen onDone={onDone} />);
     await press('5');
     await press('Rent');
-    await fireEvent.changeText(screen.getByLabelText('Day of the month'), '31');
-    await press('Save');
-    expect(screen.getByText(/day from 1 to 28/)).toBeOnTheScreen();
-
-    await press('On the last day of the month');
+    await fireEvent.press(screen.getByRole('button', { name: /^Repeats on/ }));
+    await press('Last day');
     await press('Save');
     expect(mockWrites.create).toHaveBeenCalledWith('recurringRules', {
       kind: 'expense',

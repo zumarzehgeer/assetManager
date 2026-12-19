@@ -14,6 +14,7 @@ import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
   AmountForm,
+  AmountField,
   Button,
   Card,
   keypadText,
@@ -21,7 +22,6 @@ import {
   Screen,
   Switch,
   Text,
-  TextField,
   useAction,
 } from '@/ui';
 
@@ -169,11 +169,10 @@ export function OnboardingScreen({ onDone }: OnboardingScreenProps) {
                 onValueChange={(essential) => choose(c.id, { ...choice, essential })}
               />
               {choice.essential ? (
-                <TextField
+                <AmountField
                   label={`${c.name} a month, in rupees`}
                   value={choice.amount}
                   onChangeText={(amount) => choose(c.id, { ...choice, amount })}
-                  keyboardType="decimal-pad"
                   placeholder="Optional"
                   error={checked && isBad(choice) ? 'Type a number, like 12000' : undefined}
                 />

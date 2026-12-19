@@ -7,6 +7,7 @@ import { getWrites, useHasEntries, useLiabilities } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
+  AmountField,
   Button,
   ConfirmDialog,
   keypadText,
@@ -109,19 +110,17 @@ function LoanForm({ existing, onDone }: { existing?: ExistingLoan; onDone: () =>
         maxLength={80}
         error={checked && badName ? 'Give it a name.' : undefined}
       />
-      <TextField
+      <AmountField
         label="Payment each month, in rupees"
         value={monthly}
         onChangeText={setMonthly}
-        keyboardType="decimal-pad"
         error={checked && badMonthly ? 'Type a number above zero, like 4500' : undefined}
       />
       {existing ? null : (
-        <TextField
+        <AmountField
           label="Balance left today, in rupees"
           value={balance}
           onChangeText={setBalance}
-          keyboardType="decimal-pad"
           hint="From your loan statement; a rough figure is fine"
           error={checked && badBalance ? 'Type a number, like 90000' : undefined}
         />

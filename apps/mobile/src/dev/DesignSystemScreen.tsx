@@ -19,6 +19,7 @@ import { View } from 'react-native';
 
 import { colors as palette, typography, useTheme, type ThemePreference } from '@/theme';
 import {
+  AmountField,
   AmountKeypad,
   Badge,
   BarCompare,
@@ -313,6 +314,7 @@ export function DesignSystemScreen() {
           onChangeText={setNote}
           hint="Shown under the entry"
         />
+        <AmountField label="Worth now, in rupees" value="1500000" onChangeText={() => undefined} />
         <TextField label="Email" value="not-an-email" error="Enter a valid email address" />
         <Switch
           label="App lock"

@@ -21,6 +21,7 @@ export * from './controls/MonthSwitcher';
 export * from './controls/SegmentedControl';
 export * from './controls/SwipeRow';
 export * from './controls/Switch';
+export * from './controls/AmountField';
 export * from './controls/TextField';
 
 // Money: showing and entering amounts.

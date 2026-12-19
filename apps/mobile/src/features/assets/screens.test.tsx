@@ -193,9 +193,20 @@ describe('Asset detail', () => {
     expect(screen.queryByLabelText('Add a cost')).toBeNull();
   });
 
+  it('keeps edit and inactive in a menu, out of the way of logging', async () => {
+    mockAssets = [asset('a', 'Room')];
+    await show(detail());
+    expect(screen.queryByLabelText('Edit asset')).toBeNull();
+    await press('Asset options');
+    await press('Mark inactive');
+    expect(mockWrites.update).toHaveBeenCalledWith('assets', 'a', { isActive: false });
+    expect(screen.queryByLabelText('Edit asset')).toBeNull();
+  });
+
   it('says it was deleted', async () => {
     mockAssets = [asset('a', 'Room')];
     await show(detail());
+    await press('Asset options');
     await press('Delete asset');
     await press('Delete');
     expect(screen.getByText('Asset deleted')).toBeOnTheScreen();
@@ -205,6 +216,8 @@ describe('Asset detail', () => {
     mockAssets = [asset('a', 'Room')];
     mockHasEntries = true;
     await show(detail());
+    await press('Asset options');
+    expect(screen.getByLabelText('Edit asset')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Delete asset')).toBeNull();
   });
 });

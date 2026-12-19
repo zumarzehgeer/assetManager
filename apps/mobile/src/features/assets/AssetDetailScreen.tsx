@@ -7,7 +7,14 @@ import {
   rankingStart,
   type Entry,
 } from '@asset-manager/core';
-import { FileQuestion } from 'lucide-react-native';
+import {
+  Archive,
+  ArchiveRestore,
+  EllipsisVertical,
+  FileQuestion,
+  Pencil,
+  Trash2,
+} from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -28,6 +35,7 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  IconButton,
   LedgerRow,
   ListRow,
   Money,
@@ -68,6 +76,7 @@ export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDeta
   const toast = useToast();
   const [adding, setAdding] = useState<Adding | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   const asset = assets?.find((a) => a.id === id);
   if (assets && !asset) {
@@ -94,13 +103,60 @@ export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDeta
     <Screen contentContainerStyle={{ gap: spacing.lg }}>
       {ready && ranked ? (
         <>
-          <View style={{ gap: spacing.xs }}>
-            <Text variant="title">{asset.name}</Text>
-            <Text color="textMuted">
-              {ASSET_TYPE_LABELS[asset.type]}
-              {asset.isActive ? '' : ', inactive'}
-            </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm }}>
+            <View style={{ flex: 1, gap: spacing.xs }}>
+              <Text variant="title">{asset.name}</Text>
+              <Text color="textMuted">
+                {ASSET_TYPE_LABELS[asset.type]}
+                {asset.isActive ? '' : ', inactive'}
+              </Text>
+            </View>
+            <IconButton
+              icon={EllipsisVertical}
+              label="Asset options"
+              onPress={() => setMenu(true)}
+            />
           </View>
+          {menu ? (
+            <Sheet visible onClose={() => setMenu(false)} title={asset.name}>
+              <View>
+                <ListRow
+                  icon={Pencil}
+                  title="Edit asset"
+                  accessibilityLabel="Edit asset"
+                  onPress={() => {
+                    setMenu(false);
+                    onEdit(id);
+                  }}
+                />
+                <ListRow
+                  icon={asset.isActive ? Archive : ArchiveRestore}
+                  title={asset.isActive ? 'Mark inactive' : 'Mark active'}
+                  subtitle={
+                    asset.isActive ? 'Keeps its history, but takes no new entries' : undefined
+                  }
+                  subtitleLines={2}
+                  accessibilityLabel={asset.isActive ? 'Mark inactive' : 'Mark active'}
+                  onPress={() => {
+                    setMenu(false);
+                    void run(() => getWrites().update('assets', id, { isActive: !asset.isActive }));
+                  }}
+                />
+                {/* Deleting would leave its entries pointing at nothing. */}
+                {hasEntries === false ? (
+                  <ListRow
+                    icon={Trash2}
+                    title="Delete asset"
+                    accessibilityLabel="Delete asset"
+                    onPress={() => {
+                      setMenu(false);
+                      setConfirming(true);
+                    }}
+                  />
+                ) : null}
+              </View>
+            </Sheet>
+          ) : null}
 
           <Card flush>
             <LedgerRow
@@ -169,30 +225,6 @@ export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDeta
           </View>
 
           <AssetEntries id={id} onOpen={onOpenEntry} />
-
-          <Button label="Edit asset" variant="secondary" onPress={() => onEdit(id)} fullWidth />
-          <Button
-            label={asset.isActive ? 'Mark inactive' : 'Mark active'}
-            variant="secondary"
-            onPress={() =>
-              void run(() => getWrites().update('assets', id, { isActive: !asset.isActive }))
-            }
-            fullWidth
-          />
-          {asset.isActive ? (
-            <Text variant="caption" color="textMuted">
-              An inactive asset keeps its history but is no longer offered for new entries.
-            </Text>
-          ) : null}
-          {/* Deleting would leave its entries pointing at nothing. */}
-          {hasEntries === false ? (
-            <Button
-              label="Delete asset"
-              variant="destructive"
-              onPress={() => setConfirming(true)}
-              fullWidth
-            />
-          ) : null}
         </>
       ) : (
         <Loading />
