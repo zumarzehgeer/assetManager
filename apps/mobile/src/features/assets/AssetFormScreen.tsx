@@ -13,6 +13,7 @@ import { getWrites, useAssets } from '@/db';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
+  AmountField,
   Button,
   Chip,
   DateField,
@@ -143,19 +144,17 @@ function AssetForm({ existing, onDone }: { existing?: ExistingAsset; onDone: () 
           ))}
         </View>
       </View>
-      <TextField
+      <AmountField
         label="Worth now, in rupees (optional)"
         value={value}
         onChangeText={setValue}
-        keyboardType="decimal-pad"
         hint="Used for the yield"
         error={checked && valuePaise === undefined ? BAD_AMOUNT : undefined}
       />
-      <TextField
+      <AmountField
         label="Bought for, in rupees (optional)"
         value={cost}
         onChangeText={setCost}
-        keyboardType="decimal-pad"
         hint="Used to show when it has paid for itself"
         error={checked && costPaise === undefined ? BAD_AMOUNT : undefined}
       />

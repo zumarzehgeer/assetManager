@@ -25,12 +25,9 @@ and Quick add's empty lists have a button that takes you to fill them.
 
 ## Forms
 
-| #   | What gets in the way                                                                                                              | Change                                                                           | Size |
-| --- | --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ---- |
-| 11  | Quick add uses the app's keypad, but asset and loan amounts use the phone keyboard and show `1500000` with no grouping.           | Show the amount as ₹15,00,000 while you type.                                    | M    |
-| 12  | A repeating entry asks you to type the day of the month, and has a separate switch for the last day.                              | One picker: 1 to 28 and "Last day".                                              | S    |
-| 13  | A repeating entry added with a day that has passed this month shows nothing until next month, and doesn't say so before you save. | Show "First one: 5 January" under the day.                                       | S    |
-| 14  | The asset page ends in a stack of buttons: add income, add cost, edit, mark inactive, delete.                                     | Keep the two "add" buttons. Move edit, inactive and delete to a menu at the top. | M    |
+Done (items 11 to 14): typed amounts show as ₹15,00,000; the day of a repeating entry is one
+picker, which says when the first one comes; and the asset page keeps edit, inactive and delete
+in a menu.
 
 ## Safety and trust
 

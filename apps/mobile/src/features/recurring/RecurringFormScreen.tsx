@@ -1,6 +1,15 @@
 /** Add a monthly rule, or change, pause or delete one. */
-import { addDays, monthOf, parseRupeesToPaise, type EntryKind } from '@asset-manager/core';
+import {
+  addDays,
+  formatDay,
+  monthOf,
+  nextDueDate,
+  parseRupeesToPaise,
+  type DayOfMonth,
+  type EntryKind,
+} from '@asset-manager/core';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import {
   generatedThroughKey,
@@ -20,6 +29,7 @@ import {
   type Lookup,
 } from '@/features/entries';
 import { useToday } from '@/lib';
+import { useTheme } from '@/theme';
 import {
   AmountKeypad,
   Button,
@@ -34,6 +44,8 @@ import {
   useAction,
   useToast,
 } from '@/ui';
+
+import { DayOfMonthPicker } from './DayOfMonthPicker';
 
 export interface RecurringFormScreenProps {
   /** Absent when adding. */
@@ -72,11 +84,8 @@ function RuleForm({
   const [kind, setKind] = useState<EntryKind>(rule?.kind ?? 'expense');
   const [targetId, setTargetId] = useState(rule ? linkedId(rule) : null);
   const [amount, setAmount] = useState(() => (rule ? keypadText(rule.amountPaise) : ''));
-  const [isLastDay, setLastDay] = useState(rule?.dayOfMonth === 'last');
-  const [day, setDay] = useState(() =>
-    typeof rule?.dayOfMonth === 'number'
-      ? String(rule.dayOfMonth)
-      : String(Math.min(28, Number(today.slice(8)))),
+  const [day, setDay] = useState<DayOfMonth>(
+    rule?.dayOfMonth ?? Math.min(28, Number(today.slice(8))),
   );
   const [isReliable, setReliable] = useState(rule?.isReliable ?? false);
   const [note, setNote] = useState(rule?.note ?? '');
@@ -84,6 +93,7 @@ function RuleForm({
   // Every button here leaves the screen, so only the first tap counts.
   const leave = useAction({ once: true, onError: () => setProblem(SAVE_FAILED) });
   const undo = useAction();
+  const { spacing } = useTheme();
   // What this rule has waiting to be confirmed follows any change to it.
   const waiting = (usePendingEntries() ?? []).filter((e) => e.recurringRuleId === rule?.id);
 
@@ -94,17 +104,13 @@ function RuleForm({
   const save = () => {
     const amountPaise = parseRupeesToPaise(amount);
     if (!amountPaise) return setProblem('Type an amount first.');
-    const dayNumber = Number(day);
-    if (!isLastDay && !(Number.isInteger(dayNumber) && dayNumber >= 1 && dayNumber <= 28)) {
-      return setProblem('Type a day from 1 to 28, or choose the last day.');
-    }
     const unchanged = rule && kind === rule.kind && targetId === keep;
     if (!target && !unchanged) return setProblem('Choose what this is for.');
 
     const values = {
       kind,
       amountPaise,
-      dayOfMonth: isLastDay ? ('last' as const) : dayNumber,
+      dayOfMonth: day,
       isReliable: kind === 'income' && isReliable,
       note: note.trim() || null,
     };
@@ -199,20 +205,18 @@ function RuleForm({
           clear();
         }}
       />
-      {isLastDay ? null : (
-        <TextField
-          label="Day of the month"
-          hint="From 1 to 28"
-          value={day}
-          onChangeText={(next) => {
-            setDay(next);
-            clear();
-          }}
-          keyboardType="number-pad"
-          maxLength={2}
-        />
-      )}
-      <Switch label="On the last day of the month" value={isLastDay} onValueChange={setLastDay} />
+      <View style={{ gap: spacing.xs }}>
+        <DayOfMonthPicker value={day} onChange={setDay} />
+        {/* Only for a new rule: an old one may already have asked about this month. */}
+        {rule ? null : (
+          <Text variant="caption" color="textMuted">
+            {`First one: ${formatDay(
+              nextDueDate({ dayOfMonth: day, startDate: today }, addDays(today, -1)),
+              today,
+            )}`}
+          </Text>
+        )}
+      </View>
       {kind === 'income' ? (
         <Switch
           label="Reliable income"
