@@ -27,6 +27,8 @@ let mockSnapshots: object[] = [];
 let mockRules: object[] = [];
 let mockAssets: object[] = [];
 let mockLoans: object[] = [];
+let mockFirstDate: string | null = null;
+let mockLastExport: string | null = null;
 
 jest.mock('@/features/lock', () => ({
   useAppLock: () => ({ enabled: false }),
@@ -42,7 +44,9 @@ jest.mock('@/db', () => {
     useCategories: () => mockCategories,
     useEntriesSince: () => mockEntries,
     useCashSnapshots: () => mockSnapshots,
-    useFirstHistoryDate: () => null,
+    useFirstHistoryDate: () => mockFirstDate,
+    LAST_EXPORT: 'last_export',
+    useSetting: () => mockLastExport,
     useLiabilities: () => mockLoans,
     useLiabilityPayments: () => none,
     useAssets: () => mockAssets,
@@ -100,6 +104,8 @@ beforeEach(() => {
   mockRules = [];
   mockAssets = [];
   mockLoans = [];
+  mockFirstDate = null;
+  mockLastExport = null;
   mockCategories = [
     category('rent', 'Rent', { isEssential: true, monthlyBudgetPaise: 1_000_000 }),
     category('fun', 'Eating out'),
@@ -188,8 +194,24 @@ describe('Home', () => {
     onOpenEssential: jest.fn(),
     onOpenLiabilities: jest.fn(),
     onAddAsset: jest.fn(),
+    onOpenBackup: jest.fn(),
   };
   const home = () => <HomeScreen {...go} />;
+
+  it.each([
+    ['never exported, a week in', -7, null, true],
+    ['never exported, only just started', -6, null, false],
+    ['exported over a week ago', -30, -7, true],
+    ['exported this week', -30, -6, false],
+  ])('reminds you to export: %s', async (_, started, exported, due) => {
+    mockFirstDate = addDays(today, started);
+    mockLastExport = exported === null ? null : addDays(today, exported);
+    await show(home());
+    expect(screen.queryByText('Time to back up your data') !== null).toBe(due);
+    if (!due) return;
+    await fireEvent.press(screen.getByText('Time to back up your data'));
+    expect(go.onOpenBackup).toHaveBeenCalled();
+  });
 
   it('opens the entries behind money in and money out, for the month shown', async () => {
     mockEntries = [expense('rent', 45_000)];
