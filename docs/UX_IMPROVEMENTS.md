@@ -45,10 +45,11 @@ Done with this change: a first-run tour of four short, skippable tips on the rea
 offered again under More → How to get around. Guidance warns that long chains of tips are
 skipped and forgotten, so it should not grow. Teach anything else where it is used.
 
-| #   | Improvement                                                                                                       | Size |
-| --- | ----------------------------------------------------------------------------------------------------------------- | ---- |
-| 23  | More is a catch-all: group its rows under "Your numbers" and "App", with one line under each saying what it holds | S    |
-| 24  | Watch someone use it without the tour. Where they stall, fix the screen before adding another tip                 | S    |
+Done (item 23): More is grouped into "Your numbers" and "App", with a line under each row.
+
+| #   | Improvement                                                                                       | Size |
+| --- | ------------------------------------------------------------------------------------------------- | ---- |
+| 24  | Watch someone use it without the tour. Where they stall, fix the screen before adding another tip | S    |
 
 ## Your notes from the phone
 
