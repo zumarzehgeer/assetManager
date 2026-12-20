@@ -14,6 +14,8 @@ import {
 } from '@asset-manager/core';
 import { z } from 'zod';
 
+import { storable } from './text';
+
 export const ASSET_TYPES = [
   'fixed_deposit',
   'property',
@@ -27,8 +29,8 @@ export const ASSET_TYPES = [
 const id = z.uuid();
 const timestamp = z.iso.datetime();
 const date = z.string().refine(isDateString, 'must be a real date written as YYYY-MM-DD');
-const name = z.string().trim().min(1).max(80);
-const note = z.string().max(500).nullable();
+const name = storable(z.string().trim().min(1).max(80));
+const note = storable(z.string().max(500)).nullable();
 
 /** An amount of money that must be more than zero. */
 const amount = z.int().positive().max(MAX_ENTRY_PAISE);
@@ -85,8 +87,8 @@ export const categorySchema = z
     kind: z.enum(CATEGORY_KINDS),
     isEssential: z.boolean(),
     monthlyBudgetPaise: balance.nullable(),
-    icon: z.string().min(1).max(40),
-    colour: z.string().min(1).max(20),
+    icon: storable(z.string().min(1).max(40)),
+    colour: storable(z.string().min(1).max(20)),
     sortOrder: z.int(),
     archived: z.boolean(),
   })

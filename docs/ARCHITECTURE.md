@@ -15,6 +15,7 @@ apps/
     src/errors.ts         the refusals routes make
     src/log.ts            keeps query values out of the log
     src/auth/             passwords, tokens, emailed codes and limits on tries
+    src/sync/             push, pull and the purge of old deletes
     src/db/               Postgres schema (Drizzle) and migrations
     test/                 against a real Postgres in CI, an embedded one (PGlite) locally
 packages/
@@ -89,6 +90,7 @@ contracts/src/
   entities.ts     Zod schemas for every synced record
   sync.ts         push, pull, errors and config messages
   auth.ts         sign-up, sign-in and account messages
+  text.ts         rules for text the database must be able to store
 ```
 
 `contracts` depends on `core`, never the other way round. `core` has 100% test coverage, and CI

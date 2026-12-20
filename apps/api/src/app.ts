@@ -20,6 +20,7 @@ import { createMailer, type SendEmail } from './mailer';
 import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
 import { statusRoutes } from './routes/status';
+import { syncRoutes } from './routes/sync';
 
 /** A sync push of 500 rows is well under this (plan section 8). */
 export const BODY_LIMIT = 1024 * 1024;
@@ -45,6 +46,7 @@ export async function buildApp({
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   app.decorateRequest('userId', '');
+  app.decorateRequest('emailVerified', false);
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const answer = (status: number, body: ApiError) => reply.code(status).send(body);
@@ -83,5 +85,6 @@ export async function buildApp({
   await app.register(statusRoutes, { prefix, db, config });
   await app.register(authRoutes, { prefix: `${prefix}/auth`, ...accounts });
   await app.register(accountRoutes, { prefix, ...accounts });
+  await app.register(syncRoutes, { prefix: `${prefix}/sync`, ...accounts });
   return app;
 }
