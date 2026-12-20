@@ -2,11 +2,29 @@
 import { configResponseSchema } from '@asset-manager/contracts';
 import { z } from 'zod';
 
-const envSchema = z.object({
+/** How the example file's secret starts. It is public, so production refuses it. */
+const EXAMPLE_SECRET = 'local_dev_only';
+
+const fields = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
   MIN_APP_VERSION: configResponseSchema.shape.minAppVersion.default('0.0.0'),
+  /** Signs access tokens and hashes emailed codes. */
+  JWT_SECRET: z.string().min(32),
+  /** Proxies in front of the server, so limits count the caller's address and not theirs. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
+  /** Without these, emails are written to the log instead of sent. */
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
+});
+
+const envSchema = fields.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  const bad = (path: string) => ctx.addIssue({ code: 'custom', path: [path], message: 'required' });
+  if (env.JWT_SECRET.startsWith(EXAMPLE_SECRET)) bad('JWT_SECRET');
+  if (!env.RESEND_API_KEY) bad('RESEND_API_KEY');
+  if (!env.EMAIL_FROM) bad('EMAIL_FROM');
 });
 
 export type Config = z.infer<typeof envSchema>;
