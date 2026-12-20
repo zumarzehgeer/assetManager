@@ -47,14 +47,23 @@ export const pushResponseSchema = z.object({
     z.object({
       table: z.enum(SYNC_TABLES),
       id: z.string(),
-      /** `rejected`: the server's copy is newer. `invalid`: the row failed validation. */
-      status: z.enum(['accepted', 'rejected', 'invalid']),
+      /**
+       * `rejected`: the server's copy is newer. `invalid`: the row itself is refused, so don't
+       * send it again until it is edited. `missing_parent`: it points at a row the server
+       * doesn't have, so keep it and send it again.
+       */
+      status: z.enum(['accepted', 'rejected', 'invalid', 'missing_parent']),
     }),
   ),
 });
 
 export const pullQuerySchema = z.object({
   since: z.coerce.number().int().nonnegative(),
+  /**
+   * Set on every page of a pull that started from 0, such as after `resync_required`, so that
+   * paging past old purges isn't refused again.
+   */
+  full: z.stringbool().optional(),
 });
 
 export const pullResponseSchema = z.object({
@@ -71,6 +80,8 @@ export const API_ERROR_CODES = [
   'account_deleted',
   /** The cursor is older than the oldest purged delete (F22). */
   'resync_required',
+  /** Confirm the email before syncing (F28). */
+  'email_not_verified',
   /** Wrong email or password; which one is never said. */
   'invalid_credentials',
   'email_taken',

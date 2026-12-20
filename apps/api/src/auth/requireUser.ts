@@ -12,6 +12,8 @@ import { readAccessToken } from './secrets';
 declare module 'fastify' {
   interface FastifyRequest {
     userId: string;
+    /** Looked up with the user, so routes that need it don't ask again. */
+    emailVerified: boolean;
   }
 }
 
@@ -22,6 +24,7 @@ export const requireUser = (db: Db, secret: string) => async (request: FastifyRe
   const token = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
   const userId = token ? await readAccessToken(secret, token) : null;
   if (!userId) throw sessionExpired();
-  await findUser(db, userId);
+  const user = await findUser(db, userId);
   request.userId = userId;
+  request.emailVerified = user.emailVerifiedAt !== null;
 };

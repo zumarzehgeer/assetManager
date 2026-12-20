@@ -1,6 +1,8 @@
 /** Accounts and signing in (plan section 8). The app validates its forms with these too. */
 import { z } from 'zod';
 
+import { storable } from './text';
+
 /** Compared and stored in lowercase, so one address is one account. */
 const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 /** The upper limit keeps hashing cheap. */
@@ -8,9 +10,6 @@ const newPassword = z.string().min(8).max(128);
 /** A password being checked, not chosen: the rules for new ones don't apply. */
 const password = z.string().min(1).max(128);
 const code = z.string().regex(/^\d{6}$/, 'must be 6 digits');
-/** Postgres can't store the NUL character, so it is refused here and not by a failed write. */
-const storable = (text: z.ZodString) =>
-  text.refine((v) => !v.includes('\0'), 'has a NUL character');
 const name = storable(z.string().trim().min(1).max(80));
 const deviceName = storable(z.string().trim().max(80)).optional();
 const refreshToken = z.string().min(1).max(200);

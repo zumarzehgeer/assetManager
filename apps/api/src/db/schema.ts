@@ -42,6 +42,8 @@ export const users = pgTable(
     passwordHash: text('password_hash').notNull(),
     name: text('name').notNull(),
     createdAt: time('created_at').notNull().defaultNow(),
+    /** The highest version among purged deletes: a phone behind it must start again (F22). */
+    purgedVersion: bigint('purged_version', { mode: 'number' }).notNull().default(0),
   },
   (t) => [
     uniqueIndex('users_email').on(t.email),

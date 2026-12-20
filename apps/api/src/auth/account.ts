@@ -23,9 +23,10 @@ export async function findUser(db: Db, userId: string) {
 }
 
 /**
- * Changes to one person's codes and tokens take turns: each starts its transaction here, so
- * they can't build on each other's half-done work or wait on each other for ever. `share`
- * is for a sign-in, which only adds a token and may run beside other sign-ins.
+ * Locks a person's row to the end of the transaction, which makes work on their data take
+ * turns. Take it before any other lock, so no two transactions wait on each other for ever.
+ * `no key update`, to be alone: changing codes, tokens or the row itself. `share`, beside
+ * others holding it: a sign-in, which only adds a token, and sync, which has its own lock.
  */
 export async function lockUser(
   tx: Db,

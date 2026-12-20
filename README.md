@@ -29,7 +29,7 @@ Money is stored as whole paise (integers), never as decimals.
 ```
 apps/
   mobile/        Expo (React Native) app: routes in src/app, features, design system in src/ui
-  api/           Fastify API: accounts and sign-in (sync comes next)
+  api/           Fastify API: accounts, sign-in and sync
 packages/
   core/          pure money calculations, fully unit-tested
   contracts/     Zod schemas shared by the app and the API
@@ -76,4 +76,4 @@ In development builds, **More → Design system** shows every UI component in li
 
 ## Privacy
 
-Your data is yours: you can export it as CSV at any time There are no accounts yet: your data stays on your phone. No ads, and no selling or sharing of data.
+Your data is yours: you can export it as CSV at any time. The app has no sign-in yet: your data stays on your phone. No ads, and no selling or sharing of data.
