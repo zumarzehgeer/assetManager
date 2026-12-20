@@ -71,6 +71,11 @@ export const API_ERROR_CODES = [
   'account_deleted',
   /** The cursor is older than the oldest purged delete (F22). */
   'resync_required',
+  /** The request didn't fit what the route takes, or couldn't be read. */
+  'invalid_request',
+  'not_found',
+  /** Ours to fix; details are only in the server's log. */
+  'server_error',
 ] as const;
 
 export const apiErrorSchema = z.object({
@@ -83,6 +88,10 @@ export const configResponseSchema = z.object({
   minAppVersion: z.string().regex(/^\d+\.\d+\.\d+$/),
 });
 
+/** `GET /v1/health`: whether the server can reach its database. */
+export const healthSchema = z.object({ status: z.enum(['ok', 'unavailable']) });
+
+export type Health = z.infer<typeof healthSchema>;
 export type PushRequest = z.infer<typeof pushRequestSchema>;
 export type PushResponse = z.infer<typeof pushResponseSchema>;
 export type PullResponse = z.infer<typeof pullResponseSchema>;
