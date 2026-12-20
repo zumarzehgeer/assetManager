@@ -19,10 +19,12 @@ export default function MoreScreen() {
   const run = useAction();
   return (
     <Screen>
+      <SectionHeader title="Your numbers" />
       <Card flush>
         <ListRow
           icon={ShieldCheck}
           title="Essentials"
+          subtitle="The costs you can't cut"
           onPress={() => router.push('/essentials')}
           chevron
           divider
@@ -30,6 +32,7 @@ export default function MoreScreen() {
         <ListRow
           icon={Landmark}
           title="Liabilities"
+          subtitle="Loans and EMIs you owe"
           onPress={() => router.push('/liabilities')}
           chevron
           divider
@@ -37,6 +40,7 @@ export default function MoreScreen() {
         <ListRow
           icon={Gauge}
           title="Runway"
+          subtitle="How long your cash lasts"
           onPress={() => router.push('/runway')}
           chevron
           divider
@@ -44,6 +48,7 @@ export default function MoreScreen() {
         <ListRow
           icon={CalendarClock}
           title="Recurring"
+          subtitle="Entries that repeat each month"
           onPress={() => router.push('/recurring')}
           chevron
           divider
@@ -51,13 +56,18 @@ export default function MoreScreen() {
         <ListRow
           icon={Tags}
           title="Categories"
+          subtitle="What you spend and earn on"
           onPress={() => router.push('/categories')}
           chevron
-          divider
         />
+      </Card>
+
+      <SectionHeader title="App" />
+      <Card flush>
         <ListRow
           icon={Settings}
           title="Settings"
+          subtitle="Theme, app lock and export"
           onPress={() => router.push('/settings')}
           chevron
           divider
@@ -65,6 +75,7 @@ export default function MoreScreen() {
         <ListRow
           icon={Compass}
           title="How to get around"
+          subtitle="Show the four tips again"
           onPress={() =>
             void run(async () => {
               await setSetting(TOUR_DONE, 'no');
