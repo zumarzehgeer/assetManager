@@ -71,6 +71,13 @@ export const API_ERROR_CODES = [
   'account_deleted',
   /** The cursor is older than the oldest purged delete (F22). */
   'resync_required',
+  /** Wrong email or password; which one is never said. */
+  'invalid_credentials',
+  'email_taken',
+  /** An emailed code that is wrong, used, too old, or guessed too often. */
+  'invalid_code',
+  /** Too many tries; wait and try again. */
+  'rate_limited',
   /** The request didn't fit what the route takes, or couldn't be read. */
   'invalid_request',
   'not_found',

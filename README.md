@@ -29,7 +29,7 @@ Money is stored as whole paise (integers), never as decimals.
 ```
 apps/
   mobile/        Expo (React Native) app: routes in src/app, features, design system in src/ui
-  api/           Fastify API (coming soon)
+  api/           Fastify API: accounts and sign-in (sync comes next)
 packages/
   core/          pure money calculations, fully unit-tested
   contracts/     Zod schemas shared by the app and the API

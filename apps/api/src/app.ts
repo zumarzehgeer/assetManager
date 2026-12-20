@@ -11,8 +11,14 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 
+import { createLimiter } from './auth/limits';
 import type { Config } from './config';
 import type { Db } from './db/client';
+import { ApiFailure } from './errors';
+import { forLog } from './log';
+import { createMailer, type SendEmail } from './mailer';
+import { accountRoutes } from './routes/account';
+import { authRoutes } from './routes/auth';
 import { statusRoutes } from './routes/status';
 
 /** A sync push of 500 rows is well under this (plan section 8). */
@@ -22,17 +28,30 @@ export async function buildApp({
   config,
   db,
   logger = true,
+  sendEmail,
 }: {
   config: Config;
   db: Db;
   logger?: FastifyServerOptions['logger'];
+  /** Tests pass their own, to read the codes. */
+  sendEmail?: SendEmail;
 }) {
-  const app = fastify({ logger, bodyLimit: BODY_LIMIT }).withTypeProvider<ZodTypeProvider>();
+  const app = fastify({
+    logger,
+    bodyLimit: BODY_LIMIT,
+    // `hop` counts back from the server, so only that many proxies are believed.
+    trustProxy: (_address, hop) => hop < config.TRUST_PROXY_HOPS,
+  }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
+  app.decorateRequest('userId', '');
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
     const answer = (status: number, body: ApiError) => reply.code(status).send(body);
+    if (error instanceof ApiFailure) {
+      if (error.retryAfter) reply.header('retry-after', error.retryAfter);
+      return answer(error.status, { code: error.code, message: error.message });
+    }
     if (hasZodFastifySchemaValidationErrors(error)) {
       return answer(400, { code: 'invalid_request', message: error.message });
     }
@@ -40,7 +59,7 @@ export async function buildApp({
     const status = error.statusCode ?? 500;
     if (status < 500) return answer(status, { code: 'invalid_request', message: error.message });
     // Anything else may mention tables or values, so it goes to the log only.
-    request.log.error(error);
+    request.log.error(forLog(error), 'request failed');
     return answer(500, { code: 'server_error', message: 'Something went wrong.' });
   });
   app.setNotFoundHandler((_request, reply) =>
@@ -49,12 +68,20 @@ export async function buildApp({
 
   if (config.NODE_ENV !== 'production') {
     await app.register(swagger, {
-      openapi: { info: { title: 'Asset Manager API', version: API_VERSION } },
+      openapi: {
+        info: { title: 'Asset Manager API', version: API_VERSION },
+        components: { securitySchemes: { bearer: { type: 'http', scheme: 'bearer' } } },
+      },
       transform: jsonSchemaTransform,
     });
     await app.register(swaggerUi, { routePrefix: '/docs' });
   }
 
-  await app.register(statusRoutes, { prefix: `/${API_VERSION}`, db, config });
+  const prefix = `/${API_VERSION}`;
+  const send = sendEmail ?? createMailer(config, (line) => app.log.info(line));
+  const accounts = { db, config, limiter: createLimiter(), send };
+  await app.register(statusRoutes, { prefix, db, config });
+  await app.register(authRoutes, { prefix: `${prefix}/auth`, ...accounts });
+  await app.register(accountRoutes, { prefix, ...accounts });
   return app;
 }

@@ -19,4 +19,11 @@ export function openDb(url: string, onError: (error: Error) => void) {
   return { db: drizzle(pool, { schema }), close: () => pool.end() };
 }
 
+/** The row a query must have returned, such as the one just inserted. */
+export function first<T>(rows: T[]): T {
+  const [row] = rows;
+  if (row === undefined) throw new Error('Expected a row');
+  return row;
+}
+
 export const ping = (db: Db) => db.execute(sql`select 1`);

@@ -4,6 +4,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import type { Config } from '../config';
 import { ping, type Db } from '../db/client';
+import { forLog } from '../log';
 
 export const statusRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = async (
   app,
@@ -16,7 +17,7 @@ export const statusRoutes: FastifyPluginAsyncZod<{ db: Db; config: Config }> = a
       try {
         await ping(db);
       } catch (error) {
-        request.log.error(error, 'database unreachable');
+        request.log.error(forLog(error), 'database unreachable');
         return reply.code(503).send({ status: 'unavailable' });
       }
       return { status: 'ok' as const };
