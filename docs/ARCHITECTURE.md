@@ -9,6 +9,10 @@ How the code is organised, and the rules that keep it that way. The visual desig
 apps/
   mobile/                 the Android app (Expo, React Native)
   api/                    Fastify API (Phase 5)
+    src/app.ts            builds the server from settings and a database
+    src/routes/           one file per group of addresses, under /v1
+    src/db/               Postgres schema (Drizzle) and migrations
+    test/                 against a real Postgres in CI, an embedded one (PGlite) locally
 packages/
   core/                   pure money calculations: no React, no database, fully unit-tested
   contracts/              Zod schemas shared by the app and the API
