@@ -146,3 +146,9 @@ it("counts an entry carried over from a deleted rule as that month's", async () 
   await run('2026-12-20');
   expect(await rows()).toHaveLength(1);
 });
+
+it('says whether it added anything, so a sync is only planned when it did', async () => {
+  await rule();
+  expect(await run()).toBe(true);
+  expect(await run()).toBe(false);
+});

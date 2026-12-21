@@ -13,6 +13,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, SectionList, View } from 'react-native';
 
 import { useEntries, useEntriesSince } from '@/db';
+import { useSyncRefresh } from '@/features/account';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import { Button, Chip, EmptyState, Loading, Money, MonthSwitcher, Text, TextField } from '@/ui';
@@ -52,6 +53,7 @@ export interface EntriesScreenProps {
 
 export function EntriesScreen({ onOpen, request, onSetUp }: EntriesScreenProps) {
   const { colors, spacing } = useTheme();
+  const refreshControl = useSyncRefresh();
   const today = useToday();
   // `null` follows the calendar, so the list moves on when a new month starts.
   const [picked, setMonth] = useState<Month | null>(null);
@@ -180,6 +182,7 @@ export function EntriesScreen({ onOpen, request, onSetUp }: EntriesScreenProps) 
   return (
     <View style={{ flex: 1 }}>
       <SectionList
+        refreshControl={refreshControl}
         style={{ flex: 1, backgroundColor: colors.bg }}
         contentContainerStyle={{ paddingBottom: spacing.xxxl * 3 }}
         sections={loaded ? days : []}

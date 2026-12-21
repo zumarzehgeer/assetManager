@@ -24,6 +24,7 @@ import {
   GENERATED_THROUGH_PREFIX,
   readSetting,
   removeSetting,
+  LAST_SYNCED,
   SYNC_ACCOUNT,
   SYNC_CURSOR,
   SYNC_DETACHED,
@@ -256,10 +257,11 @@ async function dropSynced(db: Db) {
   await removeSetting(db, SYNC_RESYNC);
 }
 
-async function syncNow(db: Db, api: SyncApi) {
+/** False if there was nobody to sync for, so nothing was pulled. */
+async function syncNow(db: Db, api: SyncApi): Promise<boolean> {
   const account = await readSetting(db, SYNC_ACCOUNT);
   // This phone's rows only ever go to the account they belong to.
-  if (!account || (await api.userId()) !== account) return;
+  if (!account || (await api.userId()) !== account) return false;
   if (await readSetting(db, SYNC_RESYNC)) await dropSynced(db);
   await push(db, api, account);
   try {
@@ -271,6 +273,8 @@ async function syncNow(db: Db, api: SyncApi) {
     await push(db, api, account);
     await pull(db, api, account);
   }
+  await writeSetting(db, LAST_SYNCED, new Date().toISOString());
+  return true;
 }
 
 interface Doomed {
@@ -320,6 +324,14 @@ async function forgetSync(db: Db) {
   await removeSetting(db, SYNC_STUCK);
 }
 
+/** What would go if another account took over this phone. */
+async function rowsOfOthers(db: Db, account: string) {
+  const detached = (await readSetting(db, SYNC_DETACHED)) !== undefined;
+  return rowsOfAccount(db, account, detached);
+}
+
+const unsentCount = (rows: { unsent: boolean }[]) => rows.filter((row) => row.unsent).length;
+
 export type Attached = { needsWipe: false } | { needsWipe: true; unsynced: number };
 
 /**
@@ -333,11 +345,8 @@ async function attach(db: Db, userId: string, wipeOthers: boolean): Promise<Atta
     return { needsWipe: false };
   }
   if (before) {
-    const detached = (await readSetting(db, SYNC_DETACHED)) !== undefined;
-    const doomed = await rowsOfAccount(db, before, detached);
-    if (!wipeOthers) {
-      return { needsWipe: true, unsynced: doomed.filter((d) => d.unsent).length };
-    }
+    const doomed = await rowsOfOthers(db, before);
+    if (!wipeOthers) return { needsWipe: true, unsynced: unsentCount(doomed) };
     await forgetSync(db);
     await countWipe(db);
     for (const name of CHILDREN_FIRST) {
@@ -357,6 +366,16 @@ async function attach(db: Db, userId: string, wipeOthers: boolean): Promise<Atta
   await writeSetting(db, SYNC_ACCOUNT, userId);
   await removeSetting(db, SYNC_DETACHED);
   return { needsWipe: false };
+}
+
+/**
+ * Whether signing in as someone new would remove another account's data from this phone. Used
+ * before an account is created, so giving up at the question leaves nothing behind.
+ */
+async function roomForNewAccount(db: Db): Promise<Attached> {
+  const before = await readSetting(db, SYNC_ACCOUNT);
+  if (!before) return { needsWipe: false };
+  return { needsWipe: true, unsynced: unsentCount(await rowsOfOthers(db, before)) };
 }
 
 export interface SignOut {
@@ -396,7 +415,7 @@ async function signOut(db: Db, { keep, accountGone }: SignOut) {
 /** Everything that moves rows in bulk takes turns, so only one sync runs at a time. */
 export function createSyncEngine(db: Db, api: SyncApi) {
   let last: Promise<unknown> = Promise.resolve();
-  let waiting: Promise<void> | null = null;
+  let waiting: Promise<boolean> | null = null;
 
   const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
     const done = last.then(work, work);
@@ -410,10 +429,10 @@ export function createSyncEngine(db: Db, api: SyncApi) {
   };
 
   return {
-    /** Asked again before it has started, it is the same sync. */
-    sync(): Promise<void> {
+    /** Asked again before it has started, it is the same sync. True if it pulled. */
+    sync(): Promise<boolean> {
       if (waiting) return waiting;
-      const queued: Promise<void> = inTurn(() => {
+      const queued: Promise<boolean> = inTurn(() => {
         if (waiting === queued) waiting = null;
         return syncNow(db, api);
       });
@@ -422,6 +441,8 @@ export function createSyncEngine(db: Db, api: SyncApi) {
     },
     attach: (userId: string, wipeOthers = false) =>
       changeAccount(() => attach(db, userId, wipeOthers)),
+    /** For a brand-new account: whether another account's data is in the way. */
+    roomForNewAccount: () => inTurn(() => roomForNewAccount(db)),
     signOut: (how: SignOut) => changeAccount(() => signOut(db, how)),
   };
 }

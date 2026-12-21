@@ -13,6 +13,8 @@ export const LOCK_AFTER_MS = 60_000;
 
 export interface AppLockControls {
   enabled: boolean;
+  /** Whether the lock screen is covering the app right now. */
+  locked: boolean;
   /** Whether this is the PIN that is set. */
   matches: (pin: string) => boolean;
   enable: (pin: string) => Promise<void>;
@@ -72,6 +74,7 @@ export function AppLock({ children }: { children: ReactNode }) {
   const controls = useMemo<AppLockControls>(
     () => ({
       enabled,
+      locked,
       // An unreadable PIN is '', which nothing typed may match.
       matches: (typed) => !!pin && typed === pin,
       enable: async (next) => {
@@ -83,7 +86,7 @@ export function AppLock({ children }: { children: ReactNode }) {
         setPin(null);
       },
     }),
-    [enabled, pin],
+    [enabled, locked, pin],
   );
 
   if (pin === undefined) return null;

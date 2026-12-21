@@ -2,3 +2,4 @@
 export * from './useToday';
 export * from './api';
 export * from './syncScheduler';
+export * from './version';

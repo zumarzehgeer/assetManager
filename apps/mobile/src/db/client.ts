@@ -8,6 +8,7 @@ import { readExportRows } from './exportRows';
 import { generateDueEntries } from './generate';
 import { uuidv7 } from './ids';
 import { writeSetting, type SettingKey } from './settings';
+import { createSyncEngine, stuckCount, unsyncedCount, type SyncApi } from './sync';
 import { createWrites } from './writes';
 
 const DATABASE_NAME = 'asset-manager.db';
@@ -21,16 +22,36 @@ export function getDb(): ExpoSQLiteDatabase {
   return database;
 }
 
+const changeListeners = new Set<() => void>();
+const announceChange = () => changeListeners.forEach((listener) => listener());
+
+/** Told whenever this phone changes synced rows, by you or by itself. Returns how to stop. */
+export function onLocalChange(listener: () => void) {
+  changeListeners.add(listener);
+  return () => void changeListeners.delete(listener);
+}
+
 export function getWrites() {
   return createWrites(getDb(), {
     now: () => new Date(),
     newId: () => uuidv7(Date.now(), getRandomBytes(10)),
+    afterWrite: announceChange,
   });
+}
+
+export const getSyncEngine = (api: SyncApi) => createSyncEngine(getDb(), api);
+
+/** For Settings: rows the server wouldn't take, and rows not sent yet. */
+export async function getSyncCounts() {
+  const db = getDb();
+  return { stuck: await stuckCount(db), unsynced: await unsyncedCount(db) };
 }
 
 export const setSetting = (key: SettingKey, value: string) => writeSetting(getDb(), key, value);
 
-export const generateRecurringEntries = (today: DateString) =>
-  generateDueEntries(getDb(), { today, now: new Date() });
+export async function generateRecurringEntries(today: DateString) {
+  const added = await generateDueEntries(getDb(), { today, now: new Date() });
+  if (added) announceChange();
+}
 
 export const getExportRows = () => readExportRows(getDb());

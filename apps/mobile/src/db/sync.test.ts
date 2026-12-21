@@ -5,6 +5,7 @@
 import { ASSET_PURCHASES_CATEGORY_ID } from '@asset-manager/core';
 
 import { seedCategories, STARTING_CATEGORIES } from './seed';
+import { LAST_SYNCED, readSetting } from './settings';
 import { createSyncEngine, type SyncApi } from './sync';
 import { openTestDb } from './testing/testDb';
 import { createWrites } from './writes';
@@ -128,4 +129,47 @@ it('does not bring back a row that a wipe removed while it was being edited', as
   const { edit, rows } = await editWhileGone(true);
   await expect(edit).rejects.toThrow('Removed while being changed');
   expect(rows()).toEqual([]);
+});
+
+it('notes when a sync finished', async () => {
+  const { db } = await openTestDb();
+  await seedCategories(db);
+  const { api } = quietServer();
+  const engine = createSyncEngine(db, api);
+  await engine.attach('someone');
+  expect(await readSetting(db, LAST_SYNCED)).toBeUndefined();
+  expect(await engine.sync()).toBe(true);
+  expect(Date.parse((await readSetting(db, LAST_SYNCED)) ?? '')).not.toBeNaN();
+});
+
+it('tells the writer after each change', async () => {
+  const { db } = await openTestDb();
+  await seedCategories(db);
+  let told = 0;
+  const writes = createWrites(db, {
+    now: () => new Date(),
+    newId: () => '00000000-0000-4000-9000-000000000001',
+    afterWrite: () => told++,
+  });
+  await writes.update('categories', rent.id, { name: 'Rent' });
+  await writes.remove('categories', rent.id);
+  await writes.restore('categories', rent.id);
+  expect(told).toBe(3);
+});
+
+it('says it pulled nothing when nobody is signed in', async () => {
+  const { db } = await openTestDb();
+  await seedCategories(db);
+  expect(await createSyncEngine(db, quietServer().api).sync()).toBe(false);
+});
+
+it('asks about the phone’s data before a new account exists, and changes nothing', async () => {
+  const { db } = await openTestDb();
+  await seedCategories(db);
+  const engine = createSyncEngine(db, quietServer().api);
+  expect(await engine.roomForNewAccount()).toEqual({ needsWipe: false });
+  await engine.attach('someone');
+  expect(await engine.roomForNewAccount()).toMatchObject({ needsWipe: true });
+  // Still theirs: asking removed nothing.
+  expect(await readSetting(db, 'sync_account')).toBe('someone');
 });

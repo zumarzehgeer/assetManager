@@ -23,21 +23,29 @@ export type NewValues<T extends SyncTable> = Omit<
 export interface WriteContext {
   now: () => Date;
   newId: () => string;
+  /** Told after each write, so a sync can be planned. */
+  afterWrite?: () => void;
 }
 
 /**
  * Adds a row whose ID and timestamps the caller has fixed, unless that ID is already there:
  * for the repeating entries the app creates itself. An existing row is left exactly as it is.
  */
-export async function addIfAbsent<T extends SyncTable>(db: Db, name: T, row: SyncRecord<T>) {
+export async function addIfAbsent<T extends SyncTable>(
+  db: Db,
+  name: T,
+  row: SyncRecord<T>,
+): Promise<boolean> {
   const record = syncSchemas[name].parse(row) as SyncRecord<T>;
-  await db
+  const added = await db
     .insert(tableFor(name))
     .values({ ...record, dirty: true } as never)
-    .onConflictDoNothing();
+    .onConflictDoNothing()
+    .returning({ id: tableFor(name).id });
+  return added.length > 0;
 }
 
-export function createWrites(db: Db, { now, newId }: WriteContext) {
+export function createWrites(db: Db, { now, newId, afterWrite }: WriteContext) {
   async function find(name: SyncTable, id: string) {
     const table = tableFor(name);
     const [row] = await db.select().from(table).where(eq(table.id, id));
@@ -98,6 +106,7 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
       const stamps = { id: newId(), createdAt: at.toISOString(), deletedAt: null };
       const record = check(name, { ...values, ...stamps }, at);
       await db.insert(tableFor(name)).values({ ...record, dirty: true } as never);
+      afterWrite?.();
       return record.id;
     },
 
@@ -108,12 +117,14 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
         (changes as { status?: string }).status === 'confirmed' &&
         (await find(name, id))?.status !== 'confirmed';
       await change(name, id, changes, now(), confirming);
+      afterWrite?.();
     },
 
     /** Soft delete: the row stays, so the deletion can sync. */
     async remove(name: SyncTable, id: string) {
       const at = now();
       await change(name, id, { deletedAt: at.toISOString() }, at);
+      afterWrite?.();
     },
 
     /** Brings back a removed row, for Undo. */
@@ -124,6 +135,7 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
         throw new Error(`No removed row in ${name}: ${id}`);
       }
       await save(name, current, { deletedAt: null }, now(), wipesBefore);
+      afterWrite?.();
     },
   };
 }

@@ -25,6 +25,7 @@ import {
   useSetting,
   LAST_EXPORT,
 } from '@/db';
+import { useSyncRefresh } from '@/features/account';
 import { PendingEntries } from '@/features/recurring';
 import { describeRunway, useRunway } from '@/features/runway';
 import { useToday } from '@/lib';
@@ -71,6 +72,7 @@ export function HomeScreen({
   onOpenBackup,
 }: HomeScreenProps) {
   const { spacing } = useTheme();
+  const refreshControl = useSyncRefresh();
   const today = useToday();
   const current = monthOf(today);
   // `null` follows the calendar, so Home moves on when a new month starts.
@@ -99,7 +101,7 @@ export function HomeScreen({
   );
 
   return (
-    <Screen contentContainerStyle={{ gap: spacing.xxl }}>
+    <Screen contentContainerStyle={{ gap: spacing.xxl }} refreshControl={refreshControl}>
       <MonthSwitcher
         label={formatMonth(month)}
         onPrevious={() => goTo(addMonths(month, -1))}
