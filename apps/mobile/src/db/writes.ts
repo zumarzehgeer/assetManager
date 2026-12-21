@@ -1,16 +1,16 @@
 /**
- * The only way synced rows change. Every write is checked against the shared schema, stamped
+ * The only way the user changes synced rows. Every write is checked against the shared schema, stamped
  * and marked `dirty` for sync. Call these from user actions only: the app never rewrites
- * synced rows on its own (F45). The one exception is the starting categories (seed.ts), which
- * are only ever added, never changed; so are due repeating entries (generate.ts).
+ * synced rows on its own (F45). The exceptions are the starting categories (seed.ts) and due
+ * repeating entries (generate.ts), which are only ever added, and sync (sync.ts).
  */
 import { syncSchemas, type SyncTable } from '@asset-manager/contracts';
 import { localDate } from '@asset-manager/core';
 import { eq } from 'drizzle-orm';
-import type { SQLiteColumn, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { z } from 'zod';
 
-import * as schema from './schema';
+import { readSetting, SYNC_WIPES } from './settings';
+import { tableFor } from './tables';
 import type { Db } from './types';
 
 export type SyncRecord<T extends SyncTable> = z.infer<(typeof syncSchemas)[T]>;
@@ -24,8 +24,6 @@ export interface WriteContext {
   now: () => Date;
   newId: () => string;
 }
-
-const tableFor = (name: SyncTable): SQLiteTable & { id: SQLiteColumn } => schema[name];
 
 /**
  * Adds a row whose ID and timestamps the caller has fixed, unless that ID is already there:
@@ -59,21 +57,38 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
     return record as SyncRecord<T>;
   }
 
-  async function save(name: SyncTable, current: object, changes: object, at: Date) {
+  /** Read before a row is, so a wipe in between can be told from a row dropped to be fetched again. */
+  const wipes = () => readSetting(db, SYNC_WIPES);
+
+  async function save(
+    name: SyncTable,
+    current: object,
+    changes: object,
+    at: Date,
+    wipesBefore: string | undefined,
+  ) {
     const { date } = current as { date?: unknown };
     const record = check(name, { ...current, ...changes }, at, date);
     const table = tableFor(name);
-    await db
-      .update(table)
-      .set({ ...record, dirty: true } as never)
-      .where(eq(table.id, record.id));
+    const values = { ...record, dirty: true } as never;
+    // Refused before as well as after: the starting categories are put back with the same IDs.
+    if ((await wipes()) !== wipesBefore)
+      throw new Error(`Removed while being changed: ${record.id}`);
+    const updated = await db.update(table).set(values).where(eq(table.id, record.id)).returning();
+    if (updated.length > 0) return;
+    // The row is gone. A sync that drops rows to fetch them again must not lose the edit, but a
+    // wipe is the person leaving: bringing the row back would send it to the next account.
+    if ((await wipes()) !== wipesBefore)
+      throw new Error(`Removed while being changed: ${record.id}`);
+    await db.insert(table).values(values).onConflictDoUpdate({ target: table.id, set: values });
   }
 
   async function change(name: SyncTable, id: string, changes: object, at = now(), restamp = false) {
+    const wipesBefore = await wipes();
     const current = await find(name, id);
     if (!current || current.deletedAt !== null) throw new Error(`No such row in ${name}: ${id}`);
     const createdAt = restamp ? at.toISOString() : current.createdAt;
-    await save(name, current, { ...changes, id, createdAt }, at);
+    await save(name, current, { ...changes, id, createdAt }, at, wipesBefore);
   }
 
   return {
@@ -103,11 +118,12 @@ export function createWrites(db: Db, { now, newId }: WriteContext) {
 
     /** Brings back a removed row, for Undo. */
     async restore(name: SyncTable, id: string) {
+      const wipesBefore = await wipes();
       const current = await find(name, id);
       if (!current || current.deletedAt === null) {
         throw new Error(`No removed row in ${name}: ${id}`);
       }
-      await save(name, current, { deletedAt: null }, now());
+      await save(name, current, { deletedAt: null }, now(), wipesBefore);
     },
   };
 }

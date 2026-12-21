@@ -1,4 +1,6 @@
 /** Choices that belong to this phone only and are never synced. */
+import { eq } from 'drizzle-orm';
+
 import { settings } from './schema';
 import type { Db } from './types';
 
@@ -15,9 +17,33 @@ export const LAST_EXPORT = 'last_export';
 export const THEME = 'theme';
 
 /** The last date this phone created entries up to, for one repeating rule (F45). */
-export const generatedThroughKey = (ruleId: string) => `generated_through:${ruleId}` as const;
+export const GENERATED_THROUGH_PREFIX = 'generated_through:';
+export const generatedThroughKey = (ruleId: string) =>
+  `${GENERATED_THROUGH_PREFIX}${ruleId}` as const;
+
+/** The account this phone's synced rows belong to. */
+export const SYNC_ACCOUNT = 'sync_account';
+/** The server version this phone has pulled up to. */
+export const SYNC_CURSOR = 'sync_cursor';
+/** Present while a download from the start is under way. */
+export const SYNC_FULL = 'sync_full';
+/** Rows the server wouldn't take, and why. */
+export const SYNC_STUCK = 'sync_stuck';
+/** Present after signing out and keeping the data, until the next sign-in. */
+export const SYNC_DETACHED = 'sync_detached';
+/** Present while synced rows are being dropped to download them afresh. */
+export const SYNC_RESYNC = 'sync_resync';
+/** Goes up each time everything is wiped, so an edit that was under way can tell. */
+export const SYNC_WIPES = 'sync_wipes';
 
 export type SettingKey =
+  | typeof SYNC_ACCOUNT
+  | typeof SYNC_CURSOR
+  | typeof SYNC_FULL
+  | typeof SYNC_STUCK
+  | typeof SYNC_DETACHED
+  | typeof SYNC_RESYNC
+  | typeof SYNC_WIPES
   | typeof ONBOARDING_DONE
   | typeof TOUR_DONE
   | typeof LAST_EXPORT
@@ -29,4 +55,13 @@ export async function writeSetting(db: Db, key: SettingKey, value: string): Prom
     .insert(settings)
     .values({ key, value })
     .onConflictDoUpdate({ target: settings.key, set: { value } });
+}
+
+export async function readSetting(db: Db, key: SettingKey): Promise<string | undefined> {
+  const [row] = await db.select().from(settings).where(eq(settings.key, key));
+  return row?.value;
+}
+
+export async function removeSetting(db: Db, key: SettingKey): Promise<void> {
+  await db.delete(settings).where(eq(settings.key, key));
 }

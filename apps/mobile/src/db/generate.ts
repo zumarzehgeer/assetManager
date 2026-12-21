@@ -1,7 +1,7 @@
 /**
  * Creates the pending entries that repeating rules are due for (plan section 7, point 7).
  *
- * One of the two writes the app makes on its own, so it follows F45: rows are only ever
+ * A write the app makes on its own, so it follows F45: rows are only ever
  * added, never changed, and the rule itself is never touched.
  */
 import {
