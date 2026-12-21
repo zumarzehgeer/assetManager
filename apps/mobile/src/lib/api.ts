@@ -4,12 +4,18 @@
  */
 import {
   apiErrorSchema,
+  configResponseSchema,
   pullResponseSchema,
   pushResponseSchema,
+  sessionSchema,
   tokensSchema,
+  userSchema,
   type ApiError,
+  type LoginRequest,
+  type PasswordResetConfirm,
   type PushRequest,
   type Session,
+  type SignupRequest,
 } from '@asset-manager/contracts';
 
 /** What is kept between app starts. */
@@ -188,9 +194,37 @@ export function createApiClient({
     }
   }
 
+  /** A request that needs no sign-in. */
+  async function open<T>(method: string, path: string, schema?: Schema<T>, body?: unknown) {
+    return read(await call(method, path, body), schema);
+  }
+
   return {
     setSession,
     request,
+    /** These answer with a session that the caller attaches, then hands to `setSession`. */
+    signUp: (body: SignupRequest) => open('POST', '/auth/signup', sessionSchema, body),
+    signIn: (body: LoginRequest) => open('POST', '/auth/login', sessionSchema, body),
+    requestReset: (email: string) =>
+      open('POST', '/auth/password-reset/request', undefined, { email }),
+    confirmReset: (body: PasswordResetConfirm) =>
+      open('POST', '/auth/password-reset/confirm', undefined, body),
+    /** The oldest app version the server still serves. */
+    minAppVersion: async () => (await open('GET', '/config', configResponseSchema)).minAppVersion,
+    /** Who is signed in, as the server sees them. */
+    me: () => request('GET', '/me', { schema: userSchema }),
+    verifyEmail: (code: string) => request('POST', '/auth/verify-email', { body: { code } }),
+    resendCode: () => request('POST', '/auth/verify-email/resend'),
+    /** Ends this phone's session at the server if it can, and always here. */
+    async signOut() {
+      const session = await saved();
+      await setSession(null);
+      if (!session) return;
+      // The server forgetting is a courtesy: an unreachable one must not keep you signed in.
+      await open('POST', '/auth/logout', undefined, { refreshToken: session.refreshToken }).catch(
+        () => {},
+      );
+    },
     userId: async () => (await saved())?.userId ?? null,
     push: async (rows: PushRequest['rows'], userId: string) =>
       (

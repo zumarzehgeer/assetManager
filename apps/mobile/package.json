@@ -15,6 +15,7 @@
     "@asset-manager/contracts": "*",
     "@asset-manager/core": "*",
     "@expo-google-fonts/anek-latin": "^0.4.2",
+    "@react-native-community/netinfo": "12.0.1",
     "babel-preset-expo": "~58.0.0",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.1",

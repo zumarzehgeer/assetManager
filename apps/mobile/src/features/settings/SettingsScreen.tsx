@@ -1,10 +1,11 @@
-/** Theme, app lock, export and about (plan section 10). Accounts and sync come later. */
+/** Theme, app lock, account, export and about (plan section 10). */
 import { formatDay } from '@asset-manager/core';
 import Constants from 'expo-constants';
 import { Download } from 'lucide-react-native';
 import { useState } from 'react';
 
 import { LAST_EXPORT, setSetting, THEME, useSetting } from '@/db';
+import { AccountSection } from '@/features/account';
 import { ConfirmIdentity, PinSetup, useAppLock } from '@/features/lock';
 import { useToday } from '@/lib';
 import { useTheme, type ThemePreference } from '@/theme';
@@ -110,6 +111,8 @@ export function SettingsScreen() {
           />
         ) : null}
       </Card>
+
+      <AccountSection />
 
       <SectionHeader title="Your data" />
       <Card style={{ gap: spacing.md }}>

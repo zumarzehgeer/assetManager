@@ -10,6 +10,12 @@ import { useEffect, useMemo } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { THEME, useDatabaseSetup, useSetting } from '@/db';
+import {
+  AccountPrompts,
+  AccountProvider,
+  UpdateRequiredScreen,
+  useAccount,
+} from '@/features/account';
 import { AppLock } from '@/features/lock';
 import { fontAssets, headerOptions, navigationTheme } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -34,6 +40,9 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 function RootNavigator() {
   const { scheme, colors } = useTheme();
   const navTheme = useMemo(() => navigationTheme(scheme, colors), [scheme, colors]);
+  const { updateRequired } = useAccount();
+
+  if (updateRequired) return <UpdateRequiredScreen />;
 
   return (
     <NavigationThemeProvider value={navTheme}>
@@ -55,10 +64,15 @@ function RootNavigator() {
           <Stack.Screen name="recurring" options={{ title: 'Recurring' }} />
           <Stack.Screen name="recurring-form" options={{ title: 'Repeating entry' }} />
           <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+          <Stack.Screen name="sign-in" options={{ title: 'Sign in' }} />
+          <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
+          <Stack.Screen name="verify-email" options={{ title: 'Confirm email' }} />
+          <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
           <Stack.Screen name="database" options={{ title: 'Database check' }} />
         </Stack>
+        <AccountPrompts />
       </ToastProvider>
     </NavigationThemeProvider>
   );
@@ -90,9 +104,11 @@ function App() {
   return (
     <SafeAreaProvider>
       <ThemeProvider initialPreference={theme === 'light' || theme === 'dark' ? theme : 'system'}>
-        <AppLock>
-          <RootNavigator />
-        </AppLock>
+        <AccountProvider>
+          <AppLock>
+            <RootNavigator />
+          </AppLock>
+        </AccountProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

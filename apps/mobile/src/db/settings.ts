@@ -33,6 +33,8 @@ export const SYNC_STUCK = 'sync_stuck';
 export const SYNC_DETACHED = 'sync_detached';
 /** Present while synced rows are being dropped to download them afresh. */
 export const SYNC_RESYNC = 'sync_resync';
+/** When this phone last finished a sync, as a timestamp. */
+export const LAST_SYNCED = 'last_synced';
 /** Goes up each time everything is wiped, so an edit that was under way can tell. */
 export const SYNC_WIPES = 'sync_wipes';
 
@@ -44,6 +46,7 @@ export type SettingKey =
   | typeof SYNC_DETACHED
   | typeof SYNC_RESYNC
   | typeof SYNC_WIPES
+  | typeof LAST_SYNCED
   | typeof ONBOARDING_DONE
   | typeof TOUR_DONE
   | typeof LAST_EXPORT

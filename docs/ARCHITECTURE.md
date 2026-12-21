@@ -47,6 +47,7 @@ features/                 one folder per feature: its screens, components and ho
   recurring/              monthly rules, and confirming or skipping what is due
   settings/               theme, app lock and the CSV export
   tour/                   the first look around: tips on the real buttons
+  account/                signing in, the sync's schedule and state, Settings' account section
   lock/                   the app lock: PIN, fingerprint or face, hidden in recent apps
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
@@ -56,7 +57,7 @@ db/                       the phone's database (SQLite through Drizzle)
   queries.ts, hooks.ts    reads, and live data for screens
   seed.ts                 the starting categories, with fixed IDs
   generate.ts             creates due repeating entries: pending, added once, never changed
-  sync.ts                 push, pull, attaching an account and signing out (not wired to screens yet)
+  sync.ts                 push, pull, attaching an account and signing out
   tables.ts               the synced tables by name, shared by writes.ts and sync.ts
   exportRows.ts           every row, for the CSV export
 dev/                      development-only screens: Design system, Home preview, Database check
@@ -69,8 +70,8 @@ ui/                       the design system: generic, reusable, knows nothing ab
   overlays/               Sheet, ConfirmDialog, Toast, CoachMark
   feedback/               EmptyState, Loading, ErrorScreen, useAction (one tap, one action)
 theme/                    tokens, ThemeProvider, reduce-motion hook
-lib/                      small app-only helpers: today's date, the API client, when to sync
-test/                     test helpers (renderWithTheme)
+lib/                      small app-only helpers: today's date, the API client, when to sync, version checks
+test/                     test helpers (renderWithTheme) and setup.ts, the mocks every test gets
 ```
 
 ## Inside the packages
@@ -160,3 +161,10 @@ import fails `npm run lint` and CI.
 - **Exports:** named exports everywhere, except route files, which expo-router requires to export a default.
 - **Money:** always integer paise (`Paise`). Convert at the edges with `parseRupeesToPaise` and `formatINR`.
 - **Path alias:** `@/` is `apps/mobile/src/`.
+
+## Turning sync on
+
+A build only talks to the server when `EXPO_PUBLIC_SYNC` is `on` and `EXPO_PUBLIC_API_URL` is set
+(`features/account/config.ts`). `eas.json` sets the first per profile (off for `preview`); set the
+second as an EAS environment variable once a server is deployed. Without both, no account screen
+shows and the app behaves as before.

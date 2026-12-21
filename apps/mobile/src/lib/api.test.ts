@@ -91,4 +91,32 @@ describe('the API client', () => {
       expect(stored()).toBe('refresh-1');
     }
   });
+
+  it("signs in and out, and reads the server's oldest app version", async () => {
+    const session = {
+      ...tokens,
+      user: {
+        id: '11111111-1111-4111-8111-111111111111',
+        email: 'a@b.co',
+        name: 'A',
+        emailVerified: true,
+      },
+    };
+    const { api, asked, stored } = setup((path) => {
+      if (path === '/auth/login') return [200, session];
+      if (path === '/config') return [200, { minAppVersion: '1.2.0' }];
+      return [204];
+    });
+    expect((await api.signIn({ email: 'a@b.co', password: 'pw' })).user.email).toBe('a@b.co');
+    expect(await api.minAppVersion()).toBe('1.2.0');
+    await api.signOut();
+    expect(stored()).toBeNull();
+    expect(asked).toContain('/auth/logout');
+  });
+
+  it('signs out here even when the server cannot be told', async () => {
+    const { api, stored } = setup(() => 'down');
+    await api.signOut();
+    expect(stored()).toBeNull();
+  });
 });

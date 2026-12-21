@@ -1,0 +1,29 @@
+/** What to tell the person when the server or the network said no. */
+import { ApiRequestError } from '@/lib';
+
+/** Also shown in Settings, beside the button that confirms it. */
+export const CONFIRM_EMAIL = 'Confirm your email to start syncing.';
+/** Said in the prompt, in Settings, and when signed out after a restart. */
+export const SIGN_IN_RAN_OUT =
+  'Your sign-in has run out. Your data on this phone is safe. Sign in again to carry on syncing.';
+const FALLBACK = "That didn't work. Try again.";
+
+const MESSAGES: Partial<Record<ApiRequestError['code'], string>> = {
+  offline: "Can't reach the server. Check your connection and try again.",
+  invalid_credentials: 'That email and password do not match.',
+  email_taken: 'There is already an account with that email. Try signing in.',
+  invalid_code: 'That code is wrong or has expired. Ask for a new one.',
+  rate_limited: 'Too many tries. Wait a few minutes and try again.',
+  server_error: 'The server had a problem. Try again in a little while.',
+  email_not_verified: CONFIRM_EMAIL,
+  invalid_request: 'Check what you typed and try again.',
+  session_expired: SIGN_IN_RAN_OUT,
+  account_deleted: 'This account was deleted from another device.',
+};
+
+export function messageFor(error: unknown): string {
+  if (error instanceof ApiRequestError) {
+    return MESSAGES[error.code] ?? FALLBACK;
+  }
+  return FALLBACK;
+}

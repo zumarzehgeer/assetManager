@@ -50,7 +50,8 @@ function askedAbout(
 export async function generateDueEntries(
   db: Db,
   { today, now }: { today: DateString; now: Date },
-): Promise<void> {
+): Promise<boolean> {
+  let added = false;
   const rules = await recurringRulesQuery(db);
   const assets = await assetsQuery(db);
   const loans = await liabilitiesQuery(db);
@@ -78,25 +79,27 @@ export async function generateDueEntries(
       if (loan && !isActiveLiability(loan, payments, date)) continue;
 
       // A row that exists (confirmed, skipped or deleted) is left exactly as it is.
-      await addIfAbsent(db, 'entries', {
-        id: uuidv5(rule.id, date),
-        kind: rule.kind,
-        amountPaise: rule.amountPaise,
-        date,
-        status: 'pending',
-        categoryId: rule.categoryId,
-        assetId: rule.assetId,
-        liabilityId: rule.liabilityId,
-        recurringRuleId: rule.id,
-        note: rule.note,
-        createdAt: now.toISOString(),
-        // Old on purpose, so confirming or skipping on any phone always wins (F9).
-        updatedAt: `${date}T00:00:00.000Z`,
-        deletedAt: null,
-      });
+      added =
+        (await addIfAbsent(db, 'entries', {
+          id: uuidv5(rule.id, date),
+          kind: rule.kind,
+          amountPaise: rule.amountPaise,
+          date,
+          status: 'pending',
+          categoryId: rule.categoryId,
+          assetId: rule.assetId,
+          liabilityId: rule.liabilityId,
+          recurringRuleId: rule.id,
+          note: rule.note,
+          createdAt: now.toISOString(),
+          // Old on purpose, so confirming or skipping on any phone always wins (F9).
+          updatedAt: `${date}T00:00:00.000Z`,
+          deletedAt: null,
+        })) || added;
     }
 
     // Only ever forwards, even if the phone's clock has moved back.
     if (through === null || today > through) await writeSetting(db, key, today);
   }
+  return added;
 }
