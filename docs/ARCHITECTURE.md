@@ -18,6 +18,8 @@ apps/
     src/sync/             push, pull and the purge of old deletes
     src/db/               Postgres schema (Drizzle) and migrations
     test/                 against a real Postgres in CI, an embedded one (PGlite) locally
+                          test/phones.test.ts syncs the app's own database code with this server,
+                          so db/ and lib/api.ts must stay free of Expo and `@/` imports
 packages/
   core/                   pure money calculations: no React, no database, fully unit-tested
   contracts/              Zod schemas shared by the app and the API
@@ -49,11 +51,13 @@ features/                 one folder per feature: its screens, components and ho
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
   migrations/             written by drizzle-kit; never edit by hand
-  writes.ts               the only way synced rows change: checked, stamped, marked dirty
+  writes.ts               how your edits change synced rows: checked, stamped, marked dirty
   settings.ts             choices kept on this phone only, never synced
   queries.ts, hooks.ts    reads, and live data for screens
   seed.ts                 the starting categories, with fixed IDs
   generate.ts             creates due repeating entries: pending, added once, never changed
+  sync.ts                 push, pull, attaching an account and signing out (not wired to screens yet)
+  tables.ts               the synced tables by name, shared by writes.ts and sync.ts
   exportRows.ts           every row, for the CSV export
 dev/                      development-only screens: Design system, Home preview, Database check
 shell/                    app-level wiring used only by the layouts: font files, navigation theme
@@ -65,11 +69,9 @@ ui/                       the design system: generic, reusable, knows nothing ab
   overlays/               Sheet, ConfirmDialog, Toast, CoachMark
   feedback/               EmptyState, Loading, ErrorScreen, useAction (one tap, one action)
 theme/                    tokens, ThemeProvider, reduce-motion hook
-lib/                      small app-only helpers: today's date
+lib/                      small app-only helpers: today's date, the API client, when to sync
 test/                     test helpers (renderWithTheme)
 ```
-
-Coming in later phases, following the plan: `sync/` (Phase 6).
 
 ## Inside the packages
 

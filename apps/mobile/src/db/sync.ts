@@ -1,0 +1,427 @@
+/**
+ * The phone's side of sync (plan section 7): push what changed here, then pull what changed
+ * elsewhere. It knows nothing of HTTP; `SyncApi` is whatever reaches the server.
+ *
+ * With `seed.ts` and `generate.ts`, the only code besides `writes.ts` that writes synced rows.
+ *
+ * Nothing here is one database transaction, so each step that deletes is ordered to be safe
+ * if the app is closed half way: what was synced is forgotten first, so it downloads again.
+ */
+import {
+  SYNC_BATCH_SIZE,
+  SYNC_TABLES,
+  syncSchemas,
+  type PullResponse,
+  type PushRequest,
+  type PushResponse,
+  type SyncTable,
+} from '@asset-manager/contracts';
+import { and, eq, inArray, isNull, like, sql } from 'drizzle-orm';
+
+import * as schema from './schema';
+import { SEEDED_AT, seedCategories, STARTING_CATEGORIES } from './seed';
+import {
+  GENERATED_THROUGH_PREFIX,
+  readSetting,
+  removeSetting,
+  SYNC_ACCOUNT,
+  SYNC_CURSOR,
+  SYNC_DETACHED,
+  SYNC_FULL,
+  SYNC_RESYNC,
+  SYNC_STUCK,
+  SYNC_WIPES,
+  writeSetting,
+} from './settings';
+import { tableFor } from './tables';
+import type { Db } from './types';
+
+/**
+ * Each call names the account the rows belong to, and is refused if someone else is signed
+ * in by the time it is sent.
+ */
+export interface SyncApi {
+  /** Who is signed in, or null. */
+  userId(): Promise<string | null>;
+  /** Results come back in the order the rows were sent. */
+  push(rows: PushRequest['rows'], userId: string): Promise<PushResponse['results']>;
+  /** Throws an error with `code: 'resync_required'` if this phone is too far behind. */
+  pull(since: number, full: boolean, userId: string): Promise<PullResponse>;
+}
+
+/**
+ * Keeps a batch under the server's 1 MB body limit: a character is at most 3 bytes, and long
+ * notes could otherwise make 500 rows too big to ever send.
+ */
+export const BATCH_CHARS = 300_000;
+
+const CHILDREN_FIRST = [...SYNC_TABLES].reverse();
+
+type Sent = { table: SyncTable; row: { id: string; updatedAt: string } };
+/** Rows that didn't go through, by `table:id`, with the version that was tried. */
+type Stuck = Record<string, { at: string; status: 'invalid' | 'missing_parent' }>;
+
+/** The columns of a row that point at another row. */
+const LINKS = ['categoryId', 'assetId', 'liabilityId', 'recurringRuleId'] as const;
+const linksOf = (row: object) =>
+  LINKS.map((link) => (row as Partial<Record<(typeof LINKS)[number], string | null>>)[link]).filter(
+    (id): id is string => Boolean(id),
+  );
+
+/** Runs `work` on the IDs a chunk at a time, to stay under the database's limit on values. */
+async function inChunks(ids: string[], work: (chunk: string[]) => Promise<unknown>) {
+  for (let i = 0; i < ids.length; i += SYNC_BATCH_SIZE) {
+    await work(ids.slice(i, i + SYNC_BATCH_SIZE));
+  }
+}
+
+const keyOf = ({ table, row }: Sent) => `${table}:${row.id}`;
+
+async function dirtyRows(db: Db): Promise<Sent[]> {
+  const found: Sent[] = [];
+  for (const table of SYNC_TABLES) {
+    const from = tableFor(table);
+    for (const stored of await db.select().from(from).where(eq(from.dirty, true))) {
+      const { userId: _owner, dirty: _dirty, ...row } = stored;
+      found.push({ table, row });
+    }
+  }
+  return found;
+}
+
+const readStuck = async (db: Db): Promise<Stuck> =>
+  JSON.parse((await readSetting(db, SYNC_STUCK)) ?? '{}') as Stuck;
+
+/** How many rows the server wouldn't take and that haven't been edited since. */
+export async function stuckCount(db: Db): Promise<number> {
+  const stuck = await readStuck(db);
+  return (await dirtyRows(db)).filter((s) => stuck[keyOf(s)]?.at === s.row.updatedAt).length;
+}
+
+/** The starting categories as they arrived are not anyone's work. */
+const isWork = (row: { updatedAt: string }) => row.updatedAt !== SEEDED_AT;
+
+/** What would be lost by wiping everything now (F27). */
+export async function unsyncedCount(db: Db): Promise<number> {
+  return (await dirtyRows(db)).filter((s) => isWork(s.row)).length;
+}
+
+function batches(rows: Sent[]): Sent[][] {
+  const made: Sent[][] = [];
+  let size = 0;
+  for (const row of rows) {
+    const length = JSON.stringify(row).length;
+    const last = made.at(-1);
+    if (!last || last.length >= SYNC_BATCH_SIZE || size + length > BATCH_CHARS) {
+      made.push([row]);
+      size = length;
+    } else {
+      last.push(row);
+      size += length;
+    }
+  }
+  return made;
+}
+
+async function push(db: Db, api: SyncApi, account: string) {
+  const before = await readStuck(db);
+  const dirty = await dirtyRows(db);
+  // A refused row waits for an edit; one missing its parent is worth sending again.
+  const waits = (s: Sent) =>
+    before[keyOf(s)]?.status === 'invalid' && before[keyOf(s)]?.at === s.row.updatedAt;
+  const stuck: Stuck = {};
+  for (const sent of dirty.filter(waits)) {
+    stuck[keyOf(sent)] = { at: sent.row.updatedAt, status: 'invalid' };
+  }
+  await writeSetting(db, SYNC_STUCK, JSON.stringify(stuck));
+
+  // `dirty` is in table order, so parents go first.
+  for (const batch of batches(dirty.filter((s) => !waits(s)))) {
+    const results = await api.push(batch, account);
+    for (const [i, sent] of batch.entries()) {
+      const status = results[i]?.status;
+      if (status === 'invalid' || status === 'missing_parent') {
+        stuck[keyOf(sent)] = { at: sent.row.updatedAt, status };
+      }
+      if (status !== 'accepted' && status !== 'rejected') continue;
+      const table = tableFor(sent.table);
+      // A row edited while it was on its way stays dirty (F23).
+      await db
+        .update(table)
+        .set({ dirty: false, userId: account })
+        .where(and(eq(table.id, sent.row.id), eq(table.updatedAt, sent.row.updatedAt)));
+    }
+    await writeSetting(db, SYNC_STUCK, JSON.stringify(stuck));
+  }
+}
+
+/** Writes a page of rows. False if one of them couldn't be read. */
+async function apply(db: Db, account: string, rows: PullResponse['rows']): Promise<boolean> {
+  let readable = true;
+  for (const { table: name, row } of rows) {
+    const parsed = syncSchemas[name].safeParse(row);
+    // Only a newer app could have written it; this one is asked to update (F18).
+    if (!parsed.success) {
+      readable = false;
+      continue;
+    }
+    const table = tableFor(name);
+    const values = {
+      ...(parsed.data as typeof table.$inferInsert),
+      userId: account,
+      dirty: false,
+    };
+    // One statement, so an edit can't slip between the check and the write.
+    await db
+      .insert(table)
+      .values(values)
+      .onConflictDoUpdate({
+        target: table.id,
+        set: values,
+        // A local edit that is newer and not yet sent is kept.
+        setWhere: sql`${table.dirty} = 0 or ${table.updatedAt} <= ${values.updatedAt}`,
+      });
+  }
+  return readable;
+}
+
+async function pull(db: Db, api: SyncApi, account: string) {
+  let cursor = Number((await readSetting(db, SYNC_CURSOR)) ?? 0);
+  // Remembered, so a download from the start that is interrupted carries on as one.
+  const full = cursor === 0 || (await readSetting(db, SYNC_FULL)) !== undefined;
+  if (full) await writeSetting(db, SYNC_FULL, 'yes');
+  let readAll = true;
+  for (;;) {
+    const page = await api.pull(cursor, full, account);
+    readAll = (await apply(db, account, page.rows)) && readAll;
+    cursor = page.cursor;
+    // Not saved past a row this app couldn't read, so an updated app gets it. Until then each
+    // sync downloads those pages again: that costs data use, not data.
+    if (readAll) await writeSetting(db, SYNC_CURSOR, String(cursor));
+    if (!page.hasMore) break;
+  }
+  if (readAll) await removeSetting(db, SYNC_FULL);
+}
+
+const needsResync = (error: unknown) => (error as { code?: string }).code === 'resync_required';
+
+/** Forgets what has been synced, so the next pull brings everything. */
+async function forgetCursor(db: Db) {
+  await removeSetting(db, SYNC_CURSOR);
+  await removeSetting(db, SYNC_FULL);
+}
+
+/** Deletes rows by ID. With `cleanOnly`, a row edited meanwhile is left alone. */
+const deleteIds = (db: Db, name: SyncTable, ids: string[], cleanOnly = false) =>
+  inChunks(ids, (chunk) => {
+    const table = tableFor(name);
+    const inChunk = inArray(table.id, chunk);
+    return db.delete(table).where(cleanOnly ? and(inChunk, eq(table.dirty, false)) : inChunk);
+  });
+
+/** Every row of every synced table, edited or not, gets the same change. */
+async function updateAll(db: Db, set: { dirty: true } | { userId: null }) {
+  for (const name of SYNC_TABLES) await db.update(tableFor(name)).set(set);
+}
+
+/** Some deletes were missed for good: keep what hasn't been sent, to fetch the rest (F22). */
+async function dropSynced(db: Db) {
+  // Noted first, so it is finished later if the app is closed half way.
+  await writeSetting(db, SYNC_RESYNC, 'yes');
+  await forgetCursor(db);
+  // What an unsent row hangs on stays, and is sent with it: the server may have purged it.
+  const needed = new Set<string>();
+  const plan: { name: SyncTable; drop: string[]; keep: string[] }[] = [];
+  // All read first, then all changed, so an edit has the least time to slip in between.
+  for (const name of CHILDREN_FIRST) {
+    const drop: string[] = [];
+    const keep: string[] = [];
+    for (const row of await db.select().from(tableFor(name))) {
+      if (!row.dirty && !needed.has(row.id)) {
+        drop.push(row.id);
+        continue;
+      }
+      if (!row.dirty) keep.push(row.id);
+      for (const id of linksOf(row)) needed.add(id);
+    }
+    plan.push({ name, drop, keep });
+  }
+  for (const { name, drop, keep } of plan) {
+    await deleteIds(db, name, drop, true);
+    const table = tableFor(name);
+    await inChunks(keep, (chunk) =>
+      db.update(table).set({ dirty: true }).where(inArray(table.id, chunk)),
+    );
+  }
+  await removeSetting(db, SYNC_RESYNC);
+}
+
+async function syncNow(db: Db, api: SyncApi) {
+  const account = await readSetting(db, SYNC_ACCOUNT);
+  // This phone's rows only ever go to the account they belong to.
+  if (!account || (await api.userId()) !== account) return;
+  if (await readSetting(db, SYNC_RESYNC)) await dropSynced(db);
+  await push(db, api, account);
+  try {
+    await pull(db, api, account);
+  } catch (error) {
+    if (!needsResync(error)) throw error;
+    await dropSynced(db);
+    // Rows kept for what hangs on them go up first, or those entries stay stuck.
+    await push(db, api, account);
+    await pull(db, api, account);
+  }
+}
+
+interface Doomed {
+  table: SyncTable;
+  id: string;
+  /** Would be lost for good. */
+  unsent: boolean;
+}
+
+const STARTING_IDS = new Set(STARTING_CATEGORIES.map((c) => c.id));
+
+/**
+ * The rows that go when another account takes over the phone: the old account's, and whatever
+ * hangs on them. Rows without an owner are the old account's too, unless they were added after
+ * signing out and keeping the data.
+ */
+async function rowsOfAccount(db: Db, account: string, detached: boolean): Promise<Doomed[]> {
+  const doomed: Doomed[] = [];
+  const gone = new Set<string>();
+  // Parents come first, so what hangs on them is found in one pass.
+  for (const table of SYNC_TABLES) {
+    for (const row of await db.select().from(tableFor(table))) {
+      const theirs = row.userId === account || (!detached && row.userId === null);
+      if (!theirs && !linksOf(row).some((id) => gone.has(id))) continue;
+      doomed.push({ table, id: row.id, unsent: row.dirty && isWork(row) });
+      // A starting category comes straight back.
+      if (!STARTING_IDS.has(row.id)) gone.add(row.id);
+    }
+  }
+  return doomed;
+}
+
+/** After rows are removed: their rules start over, and the starting categories return. */
+async function tidyAfterWipe(db: Db) {
+  await db.delete(schema.settings).where(like(schema.settings.key, `${GENERATED_THROUGH_PREFIX}%`));
+  await seedCategories(db);
+}
+
+/** Noted before and after a wipe, so an edit under way can tell (see writes.ts). */
+async function countWipe(db: Db) {
+  await writeSetting(db, SYNC_WIPES, String(Number(await readSetting(db, SYNC_WIPES)) + 1));
+}
+
+async function forgetSync(db: Db) {
+  await forgetCursor(db);
+  await removeSetting(db, SYNC_RESYNC);
+  await removeSetting(db, SYNC_STUCK);
+}
+
+export type Attached = { needsWipe: false } | { needsWipe: true; unsynced: number };
+
+/**
+ * Makes this phone's data belong to an account, at sign-in. Another account's rows are only
+ * removed if `wipeOthers` says the person has agreed to it (F33).
+ */
+async function attach(db: Db, userId: string, wipeOthers: boolean): Promise<Attached> {
+  const before = await readSetting(db, SYNC_ACCOUNT);
+  if (before === userId) {
+    await removeSetting(db, SYNC_DETACHED);
+    return { needsWipe: false };
+  }
+  if (before) {
+    const detached = (await readSetting(db, SYNC_DETACHED)) !== undefined;
+    const doomed = await rowsOfAccount(db, before, detached);
+    if (!wipeOthers) {
+      return { needsWipe: true, unsynced: doomed.filter((d) => d.unsent).length };
+    }
+    await forgetSync(db);
+    await countWipe(db);
+    for (const name of CHILDREN_FIRST) {
+      await deleteIds(
+        db,
+        name,
+        doomed.filter((d) => d.table === name).map((d) => d.id),
+      );
+    }
+    await tidyAfterWipe(db);
+    await countWipe(db);
+  } else {
+    await forgetSync(db);
+  }
+  // Whatever is left was never sent to anyone else, so all of it goes up (F11).
+  await updateAll(db, { dirty: true });
+  await writeSetting(db, SYNC_ACCOUNT, userId);
+  await removeSetting(db, SYNC_DETACHED);
+  return { needsWipe: false };
+}
+
+export interface SignOut {
+  keep: boolean;
+  /** The account no longer exists, so kept data may join any account. */
+  accountGone?: boolean;
+}
+
+async function signOut(db: Db, { keep, accountGone }: SignOut) {
+  const account = await readSetting(db, SYNC_ACCOUNT);
+  if (keep && account && !accountGone) {
+    // Marked as theirs, once. After that, what is added belongs to nobody, even if another
+    // sign-in was started and given up.
+    if ((await readSetting(db, SYNC_DETACHED)) === undefined) {
+      for (const name of SYNC_TABLES) {
+        const table = tableFor(name);
+        await db.update(table).set({ userId: account }).where(isNull(table.userId));
+      }
+      await writeSetting(db, SYNC_DETACHED, 'yes');
+    }
+    return;
+  }
+  await forgetSync(db);
+  if (keep) {
+    await updateAll(db, { userId: null });
+  } else {
+    await countWipe(db);
+    for (const name of CHILDREN_FIRST) await db.delete(tableFor(name));
+    await tidyAfterWipe(db);
+    // Again once it is done, for an edit that began between the deletes (see writes.ts).
+    await countWipe(db);
+  }
+  await removeSetting(db, SYNC_ACCOUNT);
+  await removeSetting(db, SYNC_DETACHED);
+}
+
+/** Everything that moves rows in bulk takes turns, so only one sync runs at a time. */
+export function createSyncEngine(db: Db, api: SyncApi) {
+  let last: Promise<unknown> = Promise.resolve();
+  let waiting: Promise<void> | null = null;
+
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const done = last.then(work, work);
+    last = done.catch(() => {});
+    return done;
+  };
+  /** A sync asked for after this must run after it, not join one already queued. */
+  const changeAccount = <T>(work: () => Promise<T>) => {
+    waiting = null;
+    return inTurn(work);
+  };
+
+  return {
+    /** Asked again before it has started, it is the same sync. */
+    sync(): Promise<void> {
+      if (waiting) return waiting;
+      const queued: Promise<void> = inTurn(() => {
+        if (waiting === queued) waiting = null;
+        return syncNow(db, api);
+      });
+      waiting = queued;
+      return queued;
+    },
+    attach: (userId: string, wipeOthers = false) =>
+      changeAccount(() => attach(db, userId, wipeOthers)),
+    signOut: (how: SignOut) => changeAccount(() => signOut(db, how)),
+  };
+}
