@@ -213,6 +213,8 @@ export function createApiClient({
     minAppVersion: async () => (await open('GET', '/config', configResponseSchema)).minAppVersion,
     /** Who is signed in, as the server sees them. */
     me: () => request('GET', '/me', { schema: userSchema }),
+    /** Deletes the account and everything stored for it. Needs the password again. */
+    deleteAccount: (password: string) => request('DELETE', '/me', { body: { password } }),
     verifyEmail: (code: string) => request('POST', '/auth/verify-email', { body: { code } }),
     resendCode: () => request('POST', '/auth/verify-email/resend'),
     /** Ends this phone's session at the server if it can, and always here. */

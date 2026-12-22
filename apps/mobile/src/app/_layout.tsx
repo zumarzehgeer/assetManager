@@ -68,6 +68,7 @@ function RootNavigator() {
           <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
           <Stack.Screen name="verify-email" options={{ title: 'Confirm email' }} />
           <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+          <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
           <Stack.Screen name="database" options={{ title: 'Database check' }} />

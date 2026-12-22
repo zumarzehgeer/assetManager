@@ -7,11 +7,12 @@ import {
   syncSchemas,
   type SyncTable,
 } from '@asset-manager/contracts';
-import { eq } from 'drizzle-orm';
+import { eq, getTableColumns, is } from 'drizzle-orm';
+import { PgTable } from 'drizzle-orm/pg-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { buildApp } from '../src/app';
-import { signAccessToken } from '../src/auth/secrets';
+import { hashPassword, signAccessToken } from '../src/auth/secrets';
 import { loadConfig } from '../src/config';
 import { first } from '../src/db/client';
 import * as schema from '../src/db/schema';
@@ -408,5 +409,110 @@ describe('purging old deletes', () => {
     expect(left).toContain(used.row.id);
     expect(left).toContain(recent.row.id);
     expect(left).not.toContain(unused.row.id);
+  });
+});
+
+describe('deleting an account', () => {
+  it('leaves nothing of theirs in any table, and none of anyone else’s gone', async () => {
+    const password = 'a long enough password';
+    const email = `gone${++count}@example.com`;
+    const gone = first(
+      await database.db
+        .insert(schema.users)
+        .values({
+          email,
+          passwordHash: await hashPassword(password),
+          name: 'x',
+          emailVerifiedAt: at(),
+        })
+        .returning(),
+    );
+    const login = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      payload: { email, password },
+    });
+    expect(login.statusCode).toBe(200);
+    const who = {
+      id: gone.id,
+      headers: { authorization: `Bearer ${(login.json() as { accessToken: string }).accessToken}` },
+    };
+    const kept = await person();
+
+    const rent = category();
+    const flat: Sent = {
+      table: 'assets',
+      row: {
+        id: uuid(),
+        ...stamps(),
+        name: 'Flat',
+        type: 'property',
+        currentValuePaise: 100,
+        purchaseCostPaise: null,
+        acquiredOn: null,
+        isActive: true,
+        note: null,
+      },
+    };
+    const loan: Sent = {
+      table: 'liabilities',
+      row: {
+        id: uuid(),
+        ...stamps(),
+        name: 'Loan',
+        monthlyPaymentPaise: 500,
+        balancePaise: 1000,
+        balanceAsOf: '2026-01-01',
+        endsOn: null,
+        isActive: true,
+      },
+    };
+    const rule: Sent = {
+      table: 'recurringRules',
+      row: {
+        id: uuid(),
+        ...stamps(),
+        kind: 'expense',
+        amountPaise: 100,
+        categoryId: rent.row.id,
+        assetId: null,
+        liabilityId: null,
+        note: null,
+        frequency: 'monthly',
+        dayOfMonth: 'last',
+        startDate: '2026-01-01',
+        isReliable: true,
+        isActive: true,
+      },
+    };
+    const cash: Sent = {
+      table: 'cashSnapshots',
+      row: { id: uuid(), ...stamps(), date: '2026-01-01', amountPaise: 0, note: null },
+    };
+    const sent = [entry(rent.row.id), cash, rule, loan, flat, rent];
+    expect(await push(who, sent)).toEqual(sent.map(() => 'accepted'));
+    await push(kept, [category()]);
+
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: '/v1/me',
+      headers: who.headers,
+      payload: { password },
+    });
+    expect(removed.statusCode).toBe(204);
+
+    const owned = Object.values(schema).filter(
+      (table): table is typeof schema.entries =>
+        is(table, PgTable) && 'userId' in getTableColumns(table),
+    );
+    // Every table that holds anything of a person's, so a new one can't be forgotten.
+    expect(owned.length).toBeGreaterThanOrEqual(8);
+    for (const table of owned) {
+      expect(await database.db.select().from(table).where(eq(table.userId, gone.id))).toEqual([]);
+    }
+    expect(
+      await database.db.select().from(schema.users).where(eq(schema.users.id, gone.id)),
+    ).toEqual([]);
+    expect((await pull(kept)).rows).toHaveLength(1);
   });
 });

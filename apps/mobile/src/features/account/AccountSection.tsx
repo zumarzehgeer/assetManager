@@ -99,6 +99,12 @@ export function AccountSection() {
                   loading={busy}
                   fullWidth
                 />
+                <Button
+                  label="Delete account"
+                  variant="ghost"
+                  onPress={() => router.push('/delete-account')}
+                  fullWidth
+                />
               </>
             )}
           </>

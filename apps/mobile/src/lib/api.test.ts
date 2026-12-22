@@ -38,6 +38,21 @@ const failure = (code: string): Answer => [401, { code, message: 'x' }];
 const pushed: Answer = [200, { results: [] }];
 
 describe('the API client', () => {
+  it('deletes the account with the password, as the signed-in person', async () => {
+    let seen: { method?: string; body?: string } = {};
+    const api = createApiClient({
+      baseUrl: 'http://server/v1',
+      tokens: { read: async () => ({ userId: 'me', refreshToken: 'r' }), write: async () => {} },
+      fetch: (async (_url: string, init: RequestInit) => {
+        seen = { method: init.method, body: init.body as string };
+        return { status: 204, text: async () => '' };
+      }) as unknown as typeof fetch,
+    });
+    await api.setSession(signedIn('access', 'r'));
+    await api.deleteAccount('secret');
+    expect(seen).toEqual({ method: 'DELETE', body: JSON.stringify({ password: 'secret' }) });
+  });
+
   it('refreshes once, however many requests find the token expired', async () => {
     const { api, asked, stored } = setup((path, token) => {
       if (path === '/auth/refresh') return [200, tokens];

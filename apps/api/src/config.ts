@@ -5,6 +5,10 @@ import { z } from 'zod';
 /** How the example file's secret starts. It is public, so production refuses it. */
 const EXAMPLE_SECRET = 'local_dev_only';
 
+/** A host that fills in every setting leaves unused ones empty: that means not set. */
+const blankIsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess((value) => (value === '' ? undefined : value), schema.optional());
+
 const fields = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
@@ -15,8 +19,12 @@ const fields = z.object({
   /** Proxies in front of the server, so limits count the caller's address and not theirs. */
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   /** Without these, emails are written to the log instead of sent. */
-  RESEND_API_KEY: z.string().min(1).optional(),
-  EMAIL_FROM: z.string().min(3).optional(),
+  RESEND_API_KEY: blankIsUnset(z.string().min(1)),
+  EMAIL_FROM: blankIsUnset(z.string().min(3)),
+  /** Shown on the page for deleting an account, for people who can't sign in. */
+  SUPPORT_EMAIL: blankIsUnset(z.email()),
+  /** Named on that page, as Google Play asks. */
+  DEVELOPER_NAME: blankIsUnset(z.string().trim().min(1).max(100)),
 });
 
 const envSchema = fields.superRefine((env, ctx) => {

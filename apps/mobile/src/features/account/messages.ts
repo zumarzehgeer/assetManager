@@ -1,6 +1,8 @@
 /** What to tell the person when the server or the network said no. */
 import { ApiRequestError } from '@/lib';
 
+import { PhoneNotWipedError } from './account';
+
 /** Also shown in Settings, beside the button that confirms it. */
 export const CONFIRM_EMAIL = 'Confirm your email to start syncing.';
 /** Said in the prompt, in Settings, and when signed out after a restart. */
@@ -21,9 +23,13 @@ const MESSAGES: Partial<Record<ApiRequestError['code'], string>> = {
   account_deleted: 'This account was deleted from another device.',
 };
 
-export function messageFor(error: unknown): string {
+/** Wording a form needs to change for itself, by what the server said. */
+export type Words = Partial<Record<ApiRequestError['code'], string>>;
+
+export function messageFor(error: unknown, words: Words = {}): string {
+  if (error instanceof PhoneNotWipedError) return error.message;
   if (error instanceof ApiRequestError) {
-    return MESSAGES[error.code] ?? FALLBACK;
+    return words[error.code] ?? MESSAGES[error.code] ?? FALLBACK;
   }
   return FALLBACK;
 }
