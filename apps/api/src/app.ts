@@ -21,6 +21,7 @@ import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
 import { statusRoutes } from './routes/status';
 import { syncRoutes } from './routes/sync';
+import { webRoutes } from './routes/web';
 
 /** A sync push of 500 rows is well under this (plan section 8). */
 export const BODY_LIMIT = 1024 * 1024;
@@ -82,6 +83,7 @@ export async function buildApp({
   const prefix = `/${API_VERSION}`;
   const send = sendEmail ?? createMailer(config, (line) => app.log.info(line));
   const accounts = { db, config, limiter: createLimiter(), send };
+  await app.register(webRoutes, { config });
   await app.register(statusRoutes, { prefix, db, config });
   await app.register(authRoutes, { prefix: `${prefix}/auth`, ...accounts });
   await app.register(accountRoutes, { prefix, ...accounts });

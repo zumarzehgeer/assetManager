@@ -18,7 +18,14 @@ import {
   isTemporary,
 } from '@/lib';
 
-import { AccountContext, NONE, type Account, type Entered, type Problem } from './account';
+import {
+  AccountContext,
+  NONE,
+  PhoneNotWipedError,
+  type Account,
+  type Entered,
+  type Problem,
+} from './account';
 import { syncSettings } from './config';
 import { messageFor } from './messages';
 import { secureTokenStore } from './tokenStore';
@@ -70,6 +77,8 @@ function SyncingAccount({ children }: { children: ReactNode }) {
   const switching = useRef<{ session: Session } | { signUp: SignupRequest } | null>(null);
   /** Why the last sync failed, for a pull-to-refresh or Sync now to say so. */
   const failure = useRef<unknown>(null);
+  /** While the account is being deleted: no syncing, and no "account deleted" prompt. */
+  const deleting = useRef(false);
   const scheduler = useRef<ReturnType<typeof createSyncScheduler>>(null);
 
   const refreshCounts = useCallback(async () => {
@@ -136,6 +145,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signedIn) return;
     const run = async () => {
+      if (deleting.current) return;
       setSyncing(true);
       failure.current = null;
       try {
@@ -156,6 +166,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
       run,
       isTemporary,
       onError: (why) => {
+        if (deleting.current) return;
         failure.current = why;
         const found = problemOf(why);
         if (found) setProblem(found);
@@ -188,7 +199,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
       appState.remove();
       connection();
     };
-  }, [signedIn, engine, refreshCounts, refreshUser]);
+  }, [signedIn, api, engine, refreshCounts, refreshUser]);
 
   const account = useMemo<Account>(() => {
     /** Makes the session the signed-in one, and starts syncing for it. */
@@ -230,6 +241,20 @@ function SyncingAccount({ children }: { children: ReactNode }) {
       }
       await enter(session);
       return attached;
+    };
+
+    /** After this phone's data is dealt with: nothing more to sync, nobody signed in. */
+    const leave = async () => {
+      // A token that can't be cleared mustn't keep the screens signed in.
+      await api.signOut().catch(() => {});
+      scheduler.current?.stop();
+      scheduler.current = null;
+      setSignedIn(false);
+      setUser(null);
+      setProblem(null);
+      setError(null);
+      setPulled(false);
+      void refreshCounts();
     };
 
     return {
@@ -296,17 +321,33 @@ function SyncingAccount({ children }: { children: ReactNode }) {
       },
       async signOut({ keep, accountGone }) {
         await engine.signOut({ keep, accountGone });
-        // The data is already dealt with, so a token that can't be cleared mustn't keep the
-        // screens signed in.
-        await api.signOut().catch(() => {});
-        scheduler.current?.stop();
-        scheduler.current = null;
-        setSignedIn(false);
-        setUser(null);
-        setProblem(null);
-        setError(null);
-        setPulled(false);
-        void refreshCounts();
+        await leave();
+      },
+      async deleteAccount(password) {
+        deleting.current = true;
+        let wipeFailed: { why: unknown } | null = null;
+        try {
+          try {
+            // The server first: if it says no, nothing has changed here.
+            await api.deleteAccount(password);
+          } catch (refused) {
+            // Already gone: an earlier try went through but its answer was lost.
+            if (!(refused instanceof ApiRequestError && refused.code === 'account_deleted')) {
+              throw refused;
+            }
+          }
+          try {
+            await engine.signOut({ keep: false, accountGone: true });
+          } catch (why) {
+            wipeFailed = { why };
+          }
+          // Signed out whatever happens: the account no longer exists, and a retry could only
+          // be told so.
+          await leave();
+        } finally {
+          deleting.current = false;
+        }
+        if (wipeFailed) throw new PhoneNotWipedError(wipeFailed.why);
       },
     };
   }, [

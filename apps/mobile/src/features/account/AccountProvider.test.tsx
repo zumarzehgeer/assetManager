@@ -5,7 +5,7 @@ import { ApiRequestError } from '@/lib';
 
 import type { Account } from './account';
 import { AccountProvider } from './AccountProvider';
-import { useAccount } from './account';
+import { PhoneNotWipedError, useAccount } from './account';
 
 const mockApi = {
   userId: jest.fn(async (): Promise<string | null> => 'me'),
@@ -16,6 +16,7 @@ const mockApi = {
   signIn: jest.fn(),
   signUp: jest.fn(),
   signOut: jest.fn(async () => {}),
+  deleteAccount: jest.fn(async () => {}),
   setSession: jest.fn(async () => {}),
   verifyEmail: jest.fn(),
   resendCode: jest.fn(),
@@ -226,6 +227,69 @@ describe('AccountProvider', () => {
     });
     expect(mockApi.signUp).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(latest.signedIn).toBe(true));
+  });
+
+  it('deletes the account on the server first, then wipes this phone', async () => {
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    await act(async () => {
+      await latest.deleteAccount('secret');
+    });
+    expect(mockApi.deleteAccount).toHaveBeenCalledWith('secret');
+    expect(mockEngine.signOut).toHaveBeenCalledWith({ keep: false, accountGone: true });
+    expect(latest.signedIn).toBe(false);
+  });
+
+  it('signs out, and says so, when the phone cannot be cleared after the account is gone', async () => {
+    mockEngine.signOut.mockRejectedValueOnce(new Error('disk'));
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    await act(async () => {
+      await expect(latest.deleteAccount('secret')).rejects.toBeInstanceOf(PhoneNotWipedError);
+    });
+    expect(latest.signedIn).toBe(false);
+  });
+
+  it('does not sync while the account is being deleted', async () => {
+    let finish: () => void = () => {};
+    mockApi.deleteAccount.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    mockEngine.sync.mockClear();
+    let deleting: Promise<void> = Promise.resolve();
+    await act(async () => {
+      deleting = latest.deleteAccount('secret');
+      await latest.syncNow();
+    });
+    expect(mockEngine.sync).not.toHaveBeenCalled();
+    await act(async () => {
+      finish();
+      await deleting;
+    });
+  });
+
+  it('finishes the wipe when an earlier try deleted the account but its answer was lost', async () => {
+    mockApi.deleteAccount.mockRejectedValueOnce(new ApiRequestError('account_deleted', 'x'));
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    await act(async () => {
+      await latest.deleteAccount('secret');
+    });
+    expect(mockEngine.signOut).toHaveBeenCalledWith({ keep: false, accountGone: true });
+    expect(latest.signedIn).toBe(false);
+  });
+
+  it('leaves this phone alone when the server will not delete the account', async () => {
+    mockApi.deleteAccount.mockRejectedValueOnce(new ApiRequestError('invalid_credentials', 'x'));
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    await act(async () => {
+      await expect(latest.deleteAccount('wrong')).rejects.toMatchObject({
+        code: 'invalid_credentials',
+      });
+    });
+    expect(mockEngine.signOut).not.toHaveBeenCalled();
+    expect(latest.signedIn).toBe(true);
   });
 
   it('signs out on screen even if the saved sign-in cannot be cleared', async () => {

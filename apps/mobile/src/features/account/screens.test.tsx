@@ -5,10 +5,11 @@ import { ApiRequestError } from '@/lib';
 import { renderWithTheme } from '@/test/render';
 import { ToastProvider } from '@/ui';
 
-import { NONE, type Account } from './account';
+import { NONE, PhoneNotWipedError, type Account } from './account';
 import { AccountPrompts } from './AccountPrompts';
 import { AccountProvider } from './AccountProvider';
 import { AccountSection } from './AccountSection';
+import { DeleteAccountScreen } from './DeleteAccountScreen';
 import { ResetPasswordScreen } from './ResetPasswordScreen';
 import { SignInScreen } from './SignInScreen';
 import { SignUpScreen } from './SignUpScreen';
@@ -55,6 +56,7 @@ function fake(over: Partial<Account> = {}): Account {
     requestReset: jest.fn(ok),
     confirmReset: jest.fn(ok),
     syncNow: jest.fn(ok),
+    deleteAccount: jest.fn(ok),
     prepareSignOut: jest.fn(async () => 0),
     signOut: jest.fn(ok),
     ...over,
@@ -431,5 +433,101 @@ describe('AccountSection after the sign-in ran out and the app restarted', () =>
     mockTiedTo = 'u';
     await show(fake(), <AccountSection />);
     expect(screen.getByText(/Your sign-in has run out/)).toBeTruthy();
+  });
+});
+
+describe('DeleteAccountScreen', () => {
+  it('says a Google Play subscription is not cancelled', async () => {
+    await show(fake({ signedIn: true, user }), <DeleteAccountScreen />);
+    expect(screen.getByText(/does not cancel a Google Play subscription/)).toBeTruthy();
+  });
+
+  it('needs the password before it asks', async () => {
+    const account = fake({ signedIn: true, user });
+    await show(account, <DeleteAccountScreen />);
+    await press('Delete account');
+    expect(screen.getByText('Enter your password.')).toBeTruthy();
+    expect(account.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('asks once more, and deletes only when sure', async () => {
+    const account = fake({ signedIn: true, user });
+    await show(account, <DeleteAccountScreen />);
+    await type('Password', 'secret');
+    await press('Delete account');
+    expect(await screen.findByText('Delete your account?')).toBeTruthy();
+    expect(account.deleteAccount).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getAllByLabelText('Delete account')[1] as never);
+    await waitFor(() => expect(account.deleteAccount).toHaveBeenCalledWith('secret'));
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+  });
+
+  it('says plainly when the password is wrong', async () => {
+    const account = fake({
+      signedIn: true,
+      user,
+      deleteAccount: jest.fn(async () => {
+        throw new ApiRequestError('invalid_credentials', 'x');
+      }),
+    });
+    await show(account, <DeleteAccountScreen />);
+    await type('Password', 'nope');
+    await press('Delete account');
+    await fireEvent.press((await screen.findAllByLabelText('Delete account'))[1] as never);
+    expect(await screen.findByText('That password does not match.')).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it('warns that entries which never reached the server go too', async () => {
+    await show(
+      fake({ signedIn: true, user, counts: { stuck: 0, unsynced: 2 } }),
+      <DeleteAccountScreen />,
+    );
+    await type('Password', 'secret');
+    await press('Delete account');
+    expect(
+      await screen.findByText(/2 entries that never reached the server will be lost too/),
+    ).toBeTruthy();
+  });
+
+  it('says when the phone could not be cleared', async () => {
+    const account = fake({
+      signedIn: true,
+      user,
+      deleteAccount: jest.fn(async () => {
+        throw new PhoneNotWipedError();
+      }),
+    });
+    await show(account, <DeleteAccountScreen />);
+    await type('Password', 'secret');
+    await press('Delete account');
+    await fireEvent.press((await screen.findAllByLabelText('Delete account'))[1] as never);
+    expect(await screen.findByText(/some of your data is still on this phone/)).toBeTruthy();
+  });
+});
+
+describe('DeleteAccountScreen when signed out', () => {
+  it('asks to sign in first, and can be closed', async () => {
+    await show(fake({ signedIn: false }), <DeleteAccountScreen />);
+    expect(screen.getByText(/You are not signed in/)).toBeTruthy();
+    await press('Close');
+    expect(router.back).toHaveBeenCalled();
+  });
+});
+
+describe('DeleteAccountScreen opened on its own', () => {
+  it('goes home when there is nothing to go back to', async () => {
+    jest.mocked(router.canGoBack).mockReturnValueOnce(false);
+    await show(fake({ signedIn: false }), <DeleteAccountScreen />);
+    await press('Close');
+    expect(router.replace).toHaveBeenCalledWith('/');
+  });
+});
+
+describe('AccountSection delete', () => {
+  it('opens the delete screen', async () => {
+    await show(fake({ signedIn: true, user }), <AccountSection />);
+    await press('Delete account');
+    expect(router.push).toHaveBeenCalledWith('/delete-account');
   });
 });

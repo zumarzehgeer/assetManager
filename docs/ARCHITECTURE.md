@@ -10,7 +10,8 @@ apps/
   mobile/                 the Android app (Expo, React Native)
   api/                    Fastify API (Phase 5)
     src/app.ts            builds the server from settings and a database
-    src/routes/           one file per group of addresses, under /v1
+    src/routes/           one file per group of addresses, under /v1 (web.ts: the deletion page, outside it)
+    src/web/              the deletion page's HTML, script and style
     src/mailer.ts         emails with codes (Resend, or the log locally)
     src/errors.ts         the refusals routes make
     src/log.ts            keeps query values out of the log
@@ -24,6 +25,7 @@ packages/
   core/                   pure money calculations: no React, no database, fully unit-tested
   contracts/              Zod schemas shared by the app and the API
 docs/                     design, architecture, wireframes
+site/                     the privacy policy, a static page to publish (see site/README.md)
 ```
 
 `packages/*` export raw TypeScript (`"main": "src/index.ts"`); there is no build step between them
@@ -45,7 +47,7 @@ features/                 one folder per feature: its screens, components and ho
   assets/                 the ranked list, one asset's page and the form
   liabilities/            loans and EMIs: balances, payments and the form
   recurring/              monthly rules, and confirming or skipping what is due
-  settings/               theme, app lock and the CSV export
+  settings/               theme, app lock, the CSV export, links to the policy and support
   tour/                   the first look around: tips on the real buttons
   account/                signing in, the sync's schedule and state, Settings' account section
   lock/                   the app lock: PIN, fingerprint or face, hidden in recent apps
@@ -168,3 +170,21 @@ A build only talks to the server when `EXPO_PUBLIC_SYNC` is `on` and `EXPO_PUBLI
 (`features/account/config.ts`). `eas.json` sets the first per profile (off for `preview`); set the
 second as an EAS environment variable once a server is deployed. Without both, no account screen
 shows and the app behaves as before.
+
+## Privacy and deleting an account
+
+- The privacy policy is a static page in `site/` (see `site/README.md`); it has blanks to fill in
+  before it is published. Settings links to it, and to a support email, only when the build sets
+  `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL` (read in `features/settings/links.ts`, the
+  one other place besides `account/config.ts` that reads build variables). What the app, the web
+  page and the policy say about deleting is shared from `packages/contracts/src/deletion.ts`; a test
+  checks the policy agrees.
+- Deleting an account in the app (`features/account/DeleteAccountScreen.tsx`) calls
+  `DELETE /v1/me`. Only if the server agrees is the phone's data wiped; the phone is then signed out
+  even if the wipe fails, and the screen says some data is still there. The screen always shows the
+  Google Play warning (there is no Pro yet; Phase 8 makes it conditional, and also asks RevenueCat
+  to delete the customer).
+- Deleting it in a browser uses the page the API serves at `/delete-account`
+  (`apps/api/src/routes/web.ts`): same address as the API, so no cross-site permission, and it
+  sends a policy that forbids inline scripts and styles. It shows `SUPPORT_EMAIL` and
+  `DEVELOPER_NAME` when set (Play asks for both).

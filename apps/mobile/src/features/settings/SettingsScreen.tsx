@@ -3,6 +3,7 @@ import { formatDay } from '@asset-manager/core';
 import Constants from 'expo-constants';
 import { Download } from 'lucide-react-native';
 import { useState } from 'react';
+import { Linking } from 'react-native';
 
 import { LAST_EXPORT, setSetting, THEME, useSetting } from '@/db';
 import { AccountSection } from '@/features/account';
@@ -21,6 +22,7 @@ import {
   useToast,
 } from '@/ui';
 
+import { aboutLinks } from './links';
 import { shareExport } from './shareExport';
 
 const THEMES: { value: ThemePreference; label: string }[] = [
@@ -30,6 +32,7 @@ const THEMES: { value: ThemePreference; label: string }[] = [
 ];
 
 export function SettingsScreen() {
+  const { privacyUrl, supportEmail } = aboutLinks;
   const { preference, setPreference, spacing } = useTheme();
   const today = useToday();
   const lock = useAppLock();
@@ -146,6 +149,22 @@ export function SettingsScreen() {
         <Text variant="caption" color="textMuted">
           No ads and no tracking.
         </Text>
+        {privacyUrl ? (
+          <Button
+            label="Privacy policy"
+            variant="ghost"
+            onPress={() => void Linking.openURL(privacyUrl)}
+            fullWidth
+          />
+        ) : null}
+        {supportEmail ? (
+          <Button
+            label="Contact support"
+            variant="ghost"
+            onPress={() => void Linking.openURL(`mailto:${supportEmail}`)}
+            fullWidth
+          />
+        ) : null}
       </Card>
     </Screen>
   );

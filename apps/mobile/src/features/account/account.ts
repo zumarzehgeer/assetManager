@@ -41,9 +41,20 @@ export interface Account {
   requestReset: (email: string) => Promise<void>;
   confirmReset: (email: string, code: string, newPassword: string) => Promise<void>;
   syncNow: () => Promise<void>;
+  /** Deletes the account on the server, then everything of it on this phone. */
+  deleteAccount: (password: string) => Promise<void>;
   /** Tries to send what is waiting, and says how many entries still haven't gone. */
   prepareSignOut: () => Promise<number>;
   signOut: (options: { keep: boolean; accountGone?: boolean }) => Promise<void>;
+}
+
+/** The account is gone from the server, but this phone's copy of the data could not be removed. */
+export class PhoneNotWipedError extends Error {
+  constructor(readonly why?: unknown) {
+    super(
+      'Your account is deleted, but some of your data is still on this phone. Uninstall the app to remove it.',
+    );
+  }
 }
 
 export const NONE: SyncCounts = { stuck: 0, unsynced: 0 };
@@ -67,6 +78,7 @@ export const OFF: Account = {
   requestReset: refused,
   confirmReset: refused,
   syncNow: refused,
+  deleteAccount: refused,
   prepareSignOut: refused,
   signOut: refused,
 };

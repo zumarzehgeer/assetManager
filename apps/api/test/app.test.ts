@@ -1,4 +1,13 @@
-import { apiErrorSchema, configResponseSchema, healthSchema } from '@asset-manager/contracts';
+import { readFileSync } from 'node:fs';
+
+import {
+  apiErrorSchema,
+  BACKUP_RETENTION_DAYS,
+  configResponseSchema,
+  healthSchema,
+  PLAY_SUBSCRIPTIONS_URL,
+  SUBSCRIPTION_NOT_CANCELLED,
+} from '@asset-manager/contracts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -41,6 +50,72 @@ describe('the server', () => {
   it('tells the app which versions it still serves', async () => {
     const response = await (await build()).inject('/v1/config');
     expect(configResponseSchema.parse(response.json())).toEqual({ minAppVersion: '1.2.0' });
+  });
+
+  it('serves the page for deleting an account, locked down', async () => {
+    const app = await build();
+    const page = await app.inject('/delete-account');
+    expect(page.statusCode).toBe(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(page.headers['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(page.body).toContain('does not cancel a Google Play subscription');
+    // No inline script: the policy would refuse it.
+    expect(page.body).not.toMatch(/<script>/);
+    const script = await app.inject('/delete-account.js');
+    expect(script.statusCode).toBe(200);
+    expect(script.headers['content-type']).toContain('javascript');
+  });
+
+  it('lets people who cannot sign in write to support, and escapes the address', async () => {
+    const withEmail = loadConfig({ ...env, SUPPORT_EMAIL: 'help@example.com' });
+    const page = await (await build({ config: withEmail })).inject('/delete-account');
+    expect(page.body).toContain('mailto:help@example.com');
+    // A host that leaves a setting empty means it is not set.
+    const blank = loadConfig({ ...env, SUPPORT_EMAIL: '', DEVELOPER_NAME: '', RESEND_API_KEY: '' });
+    expect([blank.SUPPORT_EMAIL, blank.DEVELOPER_NAME, blank.RESEND_API_KEY]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    // In production an empty key counts as missing, like an absent one.
+    expect(() => loadConfig({ ...env, NODE_ENV: 'production', RESEND_API_KEY: '' })).toThrow(
+      'RESEND_API_KEY',
+    );
+    expect((await (await build()).inject('/delete-account')).body).not.toContain('mailto:');
+    expect(() => loadConfig({ ...env, SUPPORT_EMAIL: '"><script>' })).toThrow('SUPPORT_EMAIL');
+  });
+
+  it('names the developer on the deletion page, escaped', async () => {
+    const named = loadConfig({ ...env, DEVELOPER_NAME: 'A & B <Co>' });
+    const page = await (await build({ config: named })).inject('/delete-account');
+    expect(page.body).toContain('from A &#38; B &#60;Co&#62;.');
+    expect(page.body).not.toContain('<Co>');
+  });
+
+  it('serves the style as a file, so the page allows no inline style', async () => {
+    const app = await build();
+    expect((await app.inject('/delete-account')).body).not.toContain('<style');
+    const css = await app.inject('/delete-account.css');
+    expect(css.statusCode).toBe(200);
+    expect(css.headers['content-type']).toContain('text/css');
+    expect((await app.inject('/delete-account')).headers['content-security-policy']).toContain(
+      "style-src 'self'",
+    );
+  });
+
+  it('says the same things as the privacy policy about deleting', async () => {
+    const policy = readFileSync(new URL('../../../site/privacy.html', import.meta.url), 'utf8')
+      .replace(/\s+/g, ' ')
+      .replace(/<[^>]+>/g, '');
+    const page = (await (await build()).inject('/delete-account')).body;
+    expect(policy).toContain(`within ${BACKUP_RETENTION_DAYS} days`);
+    expect(page).toContain(`within ${BACKUP_RETENTION_DAYS} days`);
+    expect(policy).toContain(
+      SUBSCRIPTION_NOT_CANCELLED.replace('Deleting your account ', '').replace(/\.$/, ''),
+    );
+    expect(page).toContain(SUBSCRIPTION_NOT_CANCELLED);
+    expect(page).toContain(PLAY_SUBSCRIPTIONS_URL);
   });
 
   it('keeps what went wrong inside it to itself', async () => {

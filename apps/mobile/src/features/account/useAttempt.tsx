@@ -3,19 +3,19 @@ import { useCallback, useState } from 'react';
 
 import { Text, useToast } from '@/ui';
 
-import { messageFor } from './messages';
+import { messageFor, type Words } from './messages';
 
 export function useAttempt() {
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
-  const attempt = useCallback(async (work: () => Promise<void>) => {
+  const attempt = useCallback(async (work: () => Promise<void>, words?: Words) => {
     setBusy(true);
     setFailure(null);
     try {
       await work();
     } catch (error) {
-      setFailure(messageFor(error));
+      setFailure(messageFor(error, words));
     } finally {
       setBusy(false);
     }
