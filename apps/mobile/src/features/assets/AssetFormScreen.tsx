@@ -10,6 +10,7 @@ import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { getWrites, useAssets } from '@/db';
+import { canAddAsset, FREE_ASSET_LIMIT, UpgradeCard, useBilling } from '@/features/billing';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
@@ -34,6 +35,8 @@ export interface AssetFormScreenProps {
   /** The asset being changed; leave out to add one. */
   id?: string;
   onDone: () => void;
+  /** Show what Pro adds. */
+  onUpgrade: () => void;
 }
 
 type ExistingAsset = Pick<
@@ -41,16 +44,52 @@ type ExistingAsset = Pick<
   'id' | 'name' | 'type' | 'currentValuePaise' | 'purchaseCostPaise' | 'acquiredOn'
 >;
 
-export function AssetFormScreen({ id, onDone }: AssetFormScreenProps) {
+export function AssetFormScreen({ id, onDone, onUpgrade }: AssetFormScreenProps) {
   const assets = useAssets();
-  if (!assets) {
+  const { pro, ready } = useBilling();
+  if (!assets || !ready) {
     return (
       <Screen>
         <Loading />
       </Screen>
     );
   }
-  return <AssetForm existing={assets.find((a) => a.id === id)} onDone={onDone} />;
+  return (
+    <AssetFormGate
+      existing={assets.find((a) => a.id === id)}
+      assetCount={assets.length}
+      pro={pro}
+      onDone={onDone}
+      onUpgrade={onUpgrade}
+    />
+  );
+}
+
+interface GateProps {
+  existing?: ExistingAsset;
+  assetCount: number;
+  pro: boolean;
+  onDone: () => void;
+  onUpgrade: () => void;
+}
+
+/** Offers Pro instead of the form when a free account has no room for another asset. */
+function AssetFormGate({ existing, assetCount, pro, onDone, onUpgrade }: GateProps) {
+  // Decided once, as the form opens: saving the last free asset must not swap the form for the
+  // offer while a second step of the save (the purchase as spending) may still need a retry.
+  const [full] = useState(() => !existing && !canAddAsset(assetCount, pro));
+  if (full) {
+    return (
+      <Screen>
+        <UpgradeCard
+          title={`Free accounts track ${FREE_ASSET_LIMIT} assets`}
+          message="Pro has no limit. Everything you have added stays, and counts in your totals."
+          onUpgrade={onUpgrade}
+        />
+      </Screen>
+    );
+  }
+  return <AssetForm existing={existing} onDone={onDone} />;
 }
 
 const BAD_AMOUNT = 'Type a number, like 250000';

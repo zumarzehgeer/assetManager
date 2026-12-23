@@ -21,6 +21,8 @@ const fields = z.object({
   /** Without these, emails are written to the log instead of sent. */
   RESEND_API_KEY: blankIsUnset(z.string().min(1)),
   EMAIL_FROM: blankIsUnset(z.string().min(3)),
+  /** Lets deleting an account also delete its customer at RevenueCat. */
+  REVENUECAT_SECRET_KEY: blankIsUnset(z.string().min(1)),
   /** Shown on the page for deleting an account, for people who can't sign in. */
   SUPPORT_EMAIL: blankIsUnset(z.email()),
   /** Named on that page, as Google Play asks. */
@@ -33,6 +35,7 @@ const envSchema = fields.superRefine((env, ctx) => {
   if (env.JWT_SECRET.startsWith(EXAMPLE_SECRET)) bad('JWT_SECRET');
   if (!env.RESEND_API_KEY) bad('RESEND_API_KEY');
   if (!env.EMAIL_FROM) bad('EMAIL_FROM');
+  if (!env.REVENUECAT_SECRET_KEY) bad('REVENUECAT_SECRET_KEY');
 });
 
 export type Config = z.infer<typeof envSchema>;

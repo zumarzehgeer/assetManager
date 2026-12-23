@@ -79,9 +79,14 @@ describe('the server', () => {
       undefined,
     ]);
     // In production an empty key counts as missing, like an absent one.
-    expect(() => loadConfig({ ...env, NODE_ENV: 'production', RESEND_API_KEY: '' })).toThrow(
-      'RESEND_API_KEY',
-    );
+    expect(() =>
+      loadConfig({
+        ...env,
+        NODE_ENV: 'production',
+        RESEND_API_KEY: '',
+        REVENUECAT_SECRET_KEY: 'sk_x',
+      }),
+    ).toThrow('RESEND_API_KEY');
     expect((await (await build()).inject('/delete-account')).body).not.toContain('mailto:');
     expect(() => loadConfig({ ...env, SUPPORT_EMAIL: '"><script>' })).toThrow('SUPPORT_EMAIL');
   });
@@ -205,6 +210,21 @@ describe('settings', () => {
         NODE_ENV: 'production',
         JWT_SECRET: 'local_dev_only_change_me_0123456789',
       });
-    expect(load).toThrow('JWT_SECRET, RESEND_API_KEY, EMAIL_FROM');
+    expect(load).toThrow('JWT_SECRET, RESEND_API_KEY, EMAIL_FROM, REVENUECAT_SECRET_KEY');
+  });
+
+  it('will not run in production without the key that deletes RevenueCat customers', () => {
+    const production = {
+      ...env,
+      NODE_ENV: 'production',
+      JWT_SECRET: 'a-production-secret-of-at-least-32-chars',
+      RESEND_API_KEY: 're_x',
+      EMAIL_FROM: 'Asset Manager <no-reply@example.com>',
+    };
+    expect(() => loadConfig(production)).toThrow('REVENUECAT_SECRET_KEY');
+    expect(() => loadConfig({ ...production, REVENUECAT_SECRET_KEY: '' })).toThrow(
+      'REVENUECAT_SECRET_KEY',
+    );
+    expect(() => loadConfig({ ...production, REVENUECAT_SECRET_KEY: 'sk_x' })).not.toThrow();
   });
 });

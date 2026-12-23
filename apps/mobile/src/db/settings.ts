@@ -38,6 +38,9 @@ export const LAST_SYNCED = 'last_synced';
 /** Goes up each time everything is wiped, so an edit that was under way can tell. */
 export const SYNC_WIPES = 'sync_wipes';
 
+/** What the store last said about Pro, with whose it is and when it ends (never synced). */
+export const PRO_CACHE = 'pro_cache';
+
 export type SettingKey =
   | typeof SYNC_ACCOUNT
   | typeof SYNC_CURSOR
@@ -51,6 +54,7 @@ export type SettingKey =
   | typeof TOUR_DONE
   | typeof LAST_EXPORT
   | typeof THEME
+  | typeof PRO_CACHE
   | ReturnType<typeof generatedThroughKey>;
 
 export async function writeSetting(db: Db, key: SettingKey, value: string): Promise<void> {

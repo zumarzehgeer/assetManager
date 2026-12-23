@@ -2,6 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router, usePathname } from 'expo-router';
 
 import { ApiRequestError } from '@/lib';
+import { BillingContext, OFF as NO_BILLING } from '@/features/billing';
 import { renderWithTheme } from '@/test/render';
 import { ToastProvider } from '@/ui';
 
@@ -437,9 +438,30 @@ describe('AccountSection after the sign-in ran out and the app restarted', () =>
 });
 
 describe('DeleteAccountScreen', () => {
-  it('says a Google Play subscription is not cancelled', async () => {
-    await show(fake({ signedIn: true, user }), <DeleteAccountScreen />);
+  it('says a Google Play subscription is not cancelled, when there is one', async () => {
+    await show(
+      fake({ signedIn: true, user }),
+      <BillingContext.Provider value={{ ...NO_BILLING, available: true, subscribed: true }}>
+        <DeleteAccountScreen />
+      </BillingContext.Provider>,
+    );
     expect(screen.getByText(/does not cancel a Google Play subscription/)).toBeTruthy();
+    expect(screen.getByLabelText('Open Google Play subscriptions')).toBeTruthy();
+  });
+
+  it('shows the warning while it is not yet known whether there is a subscription', async () => {
+    await show(
+      fake({ signedIn: true, user }),
+      <BillingContext.Provider value={{ ...NO_BILLING, available: true, ready: false }}>
+        <DeleteAccountScreen />
+      </BillingContext.Provider>,
+    );
+    expect(screen.getByText(/does not cancel a Google Play subscription/)).toBeTruthy();
+  });
+
+  it('leaves the subscription warning out when there is no subscription', async () => {
+    await show(fake({ signedIn: true, user }), <DeleteAccountScreen />);
+    expect(screen.queryByText(/Google Play/)).toBeNull();
   });
 
   it('needs the password before it asks', async () => {

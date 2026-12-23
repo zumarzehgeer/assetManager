@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { View } from 'react-native';
 
 import { useAssetMonthlyNets, useAssets, useEntriesSince } from '@/db';
+import { canAddAsset, FREE_ASSET_LIMIT, UpgradeCard, usePro } from '@/features/billing';
 import { useToday } from '@/lib';
 import {
   Button,
@@ -23,18 +24,23 @@ import { ASSET_TYPE_LABELS, yieldText } from './model';
 export interface AssetsScreenProps {
   onAdd: () => void;
   onOpen: (id: string) => void;
+  /** Show what Pro adds. */
+  onUpgrade: () => void;
 }
 
-export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
+export function AssetsScreen({ onAdd, onOpen, onUpgrade }: AssetsScreenProps) {
   const today = useToday();
+  const pro = usePro();
   const assets = useAssets();
   const entries = useEntriesSince(rankingStart(today));
   const nets = useAssetMonthlyNets();
 
-  const ranked = useMemo(
-    () => assets && entries && rankAssets(assets, entries, today),
-    [assets, entries, today],
-  );
+  const ranked = useMemo(() => {
+    if (!assets || !entries) return undefined;
+    const all = rankAssets(assets, entries, today);
+    // A ranking is a Pro view: without Pro the assets are simply listed by name.
+    return pro ? all : all.sort((a, b) => a.asset.name.localeCompare(b.asset.name));
+  }, [assets, entries, today, pro]);
 
   if (!ranked || !nets) {
     return (
@@ -66,7 +72,9 @@ export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
   return (
     <Screen>
       <Text variant="caption" color="textMuted">
-        Ranked by what each earned over the last 12 full months, after its costs.
+        {pro
+          ? 'Ranked by what each earned over the last 12 full months, after its costs.'
+          : 'What each asset earned this month, after its costs.'}
       </Text>
       {groups.map(({ title, rows }) =>
         rows.length === 0 ? null : (
@@ -77,14 +85,15 @@ export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
                 const earned = yieldText(
                   annualYield(asset, nets.get(asset.id) ?? new Map(), today),
                 );
+                const about = pro ? `${earned.toLowerCase()}. ` : '';
                 return (
                   <ListRow
                     key={asset.id}
                     title={asset.name}
-                    subtitle={`${ASSET_TYPE_LABELS[asset.type]}, ${earned.toLowerCase()}. This month ${formatINR(thisMonthNetPaise, { sign: 'always' })}`}
+                    subtitle={`${ASSET_TYPE_LABELS[asset.type]}, ${about}This month ${formatINR(thisMonthNetPaise, { sign: 'always' })}`}
                     subtitleLines={2}
-                    accessibilityLabel={`${asset.name}, ${ASSET_TYPE_LABELS[asset.type]}, ${earned.toLowerCase()}. Last 12 months ${spokenINR(yearNetPaise)}, this month ${spokenINR(thisMonthNetPaise)}`}
-                    trailing={<Money paise={yearNetPaise} kind="net" />}
+                    accessibilityLabel={`${asset.name}, ${ASSET_TYPE_LABELS[asset.type]}, ${about}${pro ? `Last 12 months ${spokenINR(yearNetPaise)}, ` : ''}this month ${spokenINR(thisMonthNetPaise)}`}
+                    trailing={<Money paise={pro ? yearNetPaise : thisMonthNetPaise} kind="net" />}
                     onPress={() => onOpen(asset.id)}
                     divider={i < rows.length - 1}
                   />
@@ -94,7 +103,16 @@ export function AssetsScreen({ onAdd, onOpen }: AssetsScreenProps) {
           </View>
         ),
       )}
-      <Button label="Add asset" icon={Plus} variant="secondary" onPress={onAdd} fullWidth />
+      {pro ? null : (
+        <UpgradeCard
+          title="See which asset pays most"
+          message={`Free accounts track up to ${FREE_ASSET_LIMIT} assets. Pro has no limit, and shows each asset's yield, payback and rank.`}
+          onUpgrade={onUpgrade}
+        />
+      )}
+      {canAddAsset(ranked.length, pro) ? (
+        <Button label="Add asset" icon={Plus} variant="secondary" onPress={onAdd} fullWidth />
+      ) : null}
     </Screen>
   );
 }

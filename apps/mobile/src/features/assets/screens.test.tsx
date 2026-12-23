@@ -2,7 +2,9 @@
 import { addMonths, ASSET_PURCHASES_CATEGORY_ID, localDate, monthOf } from '@asset-manager/core';
 import { fireEvent, screen } from '@testing-library/react-native';
 
+import { BillingContext, OFF as NO_BILLING } from '@/features/billing';
 import { renderWithTheme } from '@/test/render';
+import { ThemeProvider } from '@/theme';
 import { ToastProvider } from '@/ui';
 
 import { AssetDetailScreen } from './AssetDetailScreen';
@@ -81,7 +83,7 @@ describe('Assets list', () => {
       asset('c', 'Old client', { isActive: false }),
     ];
     mockEntries = [earned('a', 100_000), earned('b', 900_000)];
-    await show(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} />);
+    await show(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} onUpgrade={jest.fn()} />);
     const names = screen
       .getAllByText(/^(Small deposit|Room on rent|Old client)$/)
       .map((node) => node.props.children);
@@ -98,7 +100,7 @@ describe('Adding an asset', () => {
 
   it('does not record the purchase unless you ask', async () => {
     const onDone = jest.fn();
-    await show(<AssetFormScreen onDone={onDone} />);
+    await show(<AssetFormScreen onDone={onDone} onUpgrade={jest.fn()} />);
     await addRoom();
     await press('Save asset');
     expect(mockWrites.create).toHaveBeenCalledTimes(1);
@@ -110,7 +112,7 @@ describe('Adding an asset', () => {
   });
 
   it('records it under Asset purchases when you do', async () => {
-    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await show(<AssetFormScreen onDone={jest.fn()} onUpgrade={jest.fn()} />);
     await addRoom();
     await press('Also record the ₹50,000 purchase as spending');
     await press('Save asset');
@@ -126,7 +128,7 @@ describe('Adding an asset', () => {
 
   it('does not add the asset twice when the purchase fails and you try again', async () => {
     mockWrites.create.mockResolvedValueOnce('a1').mockRejectedValueOnce(new Error('disk full'));
-    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await show(<AssetFormScreen onDone={jest.fn()} onUpgrade={jest.fn()} />);
     await addRoom();
     await press('Also record the ₹50,000 purchase as spending');
     await press('Save asset');
@@ -137,7 +139,7 @@ describe('Adding an asset', () => {
   });
 
   it('needs a name', async () => {
-    await show(<AssetFormScreen onDone={jest.fn()} />);
+    await show(<AssetFormScreen onDone={jest.fn()} onUpgrade={jest.fn()} />);
     await press('Save asset');
     expect(screen.getByText('Give it a name.')).toBeOnTheScreen();
     expect(mockWrites.create).not.toHaveBeenCalled();
@@ -146,7 +148,13 @@ describe('Adding an asset', () => {
 
 describe('Asset detail', () => {
   const detail = () => (
-    <AssetDetailScreen id="a" onEdit={jest.fn()} onGone={jest.fn()} onOpenEntry={onOpenEntry} />
+    <AssetDetailScreen
+      id="a"
+      onEdit={jest.fn()}
+      onGone={jest.fn()}
+      onOpenEntry={onOpenEntry}
+      onUpgrade={jest.fn()}
+    />
   );
   const onOpenEntry = jest.fn();
 
@@ -219,5 +227,83 @@ describe('Asset detail', () => {
     await press('Asset options');
     expect(screen.getByLabelText('Edit asset')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Delete asset')).toBeNull();
+  });
+});
+
+describe('Free accounts', () => {
+  const free = (ui: React.ReactElement) =>
+    show(
+      <BillingContext.Provider value={{ ...NO_BILLING, available: true, pro: false }}>
+        {ui}
+      </BillingContext.Provider>,
+    );
+
+  it('list assets by name, without a ranking or yield, and say what Pro adds', async () => {
+    mockAssets = [asset('a', 'Small deposit'), asset('b', 'Room on rent')];
+    mockEntries = [earned('a', 100_000), earned('b', 900_000)];
+    const onUpgrade = jest.fn();
+    await free(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} onUpgrade={onUpgrade} />);
+    const names = screen
+      .getAllByText(/^(Small deposit|Room on rent)$/)
+      .map((node) => node.props.children);
+    expect(names).toEqual(['Room on rent', 'Small deposit']);
+    expect(screen.queryByText(/Not enough data|a year/)).toBeNull();
+    await press('See Pro');
+    expect(onUpgrade).toHaveBeenCalled();
+  });
+
+  it('can add up to the limit, and then are shown Pro instead', async () => {
+    mockAssets = [asset('a', 'One')];
+    await free(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} onUpgrade={jest.fn()} />);
+    expect(screen.getByLabelText('Add asset')).toBeTruthy();
+    await screen.unmount();
+    mockAssets = [asset('a', 'One'), asset('b', 'Two', { isActive: false })];
+    await free(<AssetsScreen onAdd={jest.fn()} onOpen={jest.fn()} onUpgrade={jest.fn()} />);
+    expect(screen.queryByLabelText('Add asset')).toBeNull();
+  });
+
+  it('cannot open the form for a third asset, but can still edit one', async () => {
+    mockAssets = [asset('a', 'One'), asset('b', 'Two')];
+    const onUpgrade = jest.fn();
+    await free(<AssetFormScreen onDone={jest.fn()} onUpgrade={onUpgrade} />);
+    expect(screen.queryByLabelText('Name')).toBeNull();
+    await press('See Pro');
+    expect(onUpgrade).toHaveBeenCalled();
+    await screen.unmount();
+    await free(<AssetFormScreen id="a" onDone={jest.fn()} onUpgrade={jest.fn()} />);
+    expect(screen.getByLabelText('Name')).toBeTruthy();
+  });
+
+  it('are not interrupted when saving the last free asset fills the limit', async () => {
+    mockAssets = [asset('a', 'One')];
+    const ui = (
+      <BillingContext.Provider value={{ ...NO_BILLING, available: true, pro: false }}>
+        <ToastProvider>
+          <AssetFormScreen onDone={jest.fn()} onUpgrade={jest.fn()} />
+        </ToastProvider>
+      </BillingContext.Provider>
+    );
+    await renderWithTheme(ui);
+    expect(screen.getByLabelText('Name')).toBeTruthy();
+    // The save has made it two; the form stays, in case a second step of the save needs a retry.
+    mockAssets = [asset('a', 'One'), asset('b', 'Two')];
+    await screen.rerender(<ThemeProvider initialPreference="light">{ui}</ThemeProvider>);
+    expect(screen.getByLabelText('Name')).toBeTruthy();
+  });
+
+  it('see this asset without its yield and payback', async () => {
+    mockAssets = [asset('a', 'Room', { currentValuePaise: 100_000_00 })];
+    await free(
+      <AssetDetailScreen
+        id="a"
+        onEdit={jest.fn()}
+        onGone={jest.fn()}
+        onOpenEntry={jest.fn()}
+        onUpgrade={jest.fn()}
+      />,
+    );
+    expect(screen.getByText('Yield and payback are in Pro')).toBeTruthy();
+    expect(screen.queryByText('Yield')).toBeNull();
+    expect(screen.queryByText('Paying for itself')).toBeNull();
   });
 });

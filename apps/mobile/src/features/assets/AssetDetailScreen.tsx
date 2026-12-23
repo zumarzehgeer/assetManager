@@ -27,6 +27,7 @@ import {
   useHasEntries,
 } from '@/db';
 import { kindLabel, LogForm, moneyKind, STATUS_LABELS } from '@/features/entries';
+import { UpgradeCard, usePro } from '@/features/billing';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import {
@@ -60,12 +61,21 @@ export interface AssetDetailScreenProps {
   onEdit: (id: string) => void;
   /** Leave the screen: there's nothing to show any more. */
   onGone: () => void;
+  /** Show what Pro adds. */
+  onUpgrade: () => void;
 }
 
 type Adding = 'income' | 'asset_cost';
 
-export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDetailScreenProps) {
+export function AssetDetailScreen({
+  id,
+  onEdit,
+  onGone,
+  onOpenEntry,
+  onUpgrade,
+}: AssetDetailScreenProps) {
   const { spacing } = useTheme();
+  const pro = usePro();
   const today = useToday();
   const assets = useAssets();
   // Covers the chart's months as well.
@@ -167,18 +177,20 @@ export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDeta
             <LedgerRow
               label="Last 12 full months"
               value={<Money paise={ranked.yearNetPaise} kind="net" />}
-              ruled
+              ruled={pro || asset.currentValuePaise !== null}
             />
-            <LedgerRow
-              label="Yield"
-              note={
-                asset.currentValuePaise === null
-                  ? "A year's earnings as a share of its value. Add its current value to see it."
-                  : "A year's earnings, after costs, as a share of what it's worth now."
-              }
-              value={<Text>{yieldText(annualYield(asset, own, today))}</Text>}
-              ruled={asset.currentValuePaise !== null}
-            />
+            {pro ? (
+              <LedgerRow
+                label="Yield"
+                note={
+                  asset.currentValuePaise === null
+                    ? "A year's earnings as a share of its value. Add its current value to see it."
+                    : "A year's earnings, after costs, as a share of what it's worth now."
+                }
+                value={<Text>{yieldText(annualYield(asset, own, today))}</Text>}
+                ruled={asset.currentValuePaise !== null}
+              />
+            ) : null}
             {asset.currentValuePaise === null ? null : (
               <LedgerRow label="Worth now" value={<Money paise={asset.currentValuePaise} />} />
             )}
@@ -196,7 +208,15 @@ export function AssetDetailScreen({ id, onEdit, onGone, onOpenEntry }: AssetDeta
             </>
           ) : null}
 
-          {back && paybackText ? (
+          {pro ? null : (
+            <UpgradeCard
+              title="Yield and payback are in Pro"
+              message="See what this asset earns as a share of its value, and whether it has paid for itself."
+              onUpgrade={onUpgrade}
+            />
+          )}
+
+          {pro && back && paybackText ? (
             <View style={{ gap: spacing.sm }}>
               <SectionHeader title="Paying for itself" />
               <Text variant="heading">{paybackText.headline}</Text>

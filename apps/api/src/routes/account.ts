@@ -10,7 +10,7 @@ import { users } from '../db/schema';
 import type { AccountDeps } from '../deps';
 
 export const accountRoutes: FastifyPluginAsyncZod<AccountDeps> = async (app, deps) => {
-  const { db, config } = deps;
+  const { db, config, removeCustomer } = deps;
   app.addHook('onRequest', requireUser(db, config.JWT_SECRET));
 
   app.get(
@@ -30,6 +30,8 @@ export const accountRoutes: FastifyPluginAsyncZod<AccountDeps> = async (app, dep
     },
     async (request, reply) => {
       await checkOwnPassword(deps, request.userId, request.body.password);
+      // First, so a failure leaves the account in place and the person can try again.
+      await removeCustomer(request.userId);
       // Every row of theirs goes with it, at once (ON DELETE CASCADE).
       await db.delete(users).where(eq(users.id, request.userId));
       return reply.code(204).send(null);

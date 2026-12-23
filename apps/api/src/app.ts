@@ -11,6 +11,7 @@ import {
   type ZodTypeProvider,
 } from 'fastify-type-provider-zod';
 
+import { createCustomerRemover, type RemoveCustomer } from './billing';
 import { createLimiter } from './auth/limits';
 import type { Config } from './config';
 import type { Db } from './db/client';
@@ -31,12 +32,15 @@ export async function buildApp({
   db,
   logger = true,
   sendEmail,
+  removeCustomer,
 }: {
   config: Config;
   db: Db;
   logger?: FastifyServerOptions['logger'];
   /** Tests pass their own, to read the codes. */
   sendEmail?: SendEmail;
+  /** Tests pass their own, so nothing is sent to RevenueCat. */
+  removeCustomer?: RemoveCustomer;
 }) {
   const app = fastify({
     logger,
@@ -82,7 +86,13 @@ export async function buildApp({
 
   const prefix = `/${API_VERSION}`;
   const send = sendEmail ?? createMailer(config, (line) => app.log.info(line));
-  const accounts = { db, config, limiter: createLimiter(), send };
+  const accounts = {
+    db,
+    config,
+    limiter: createLimiter(),
+    send,
+    removeCustomer: removeCustomer ?? createCustomerRemover(config, (line) => app.log.info(line)),
+  };
   await app.register(webRoutes, { config });
   await app.register(statusRoutes, { prefix, db, config });
   await app.register(authRoutes, { prefix: `${prefix}/auth`, ...accounts });

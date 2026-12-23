@@ -13,6 +13,7 @@ apps/
     src/routes/           one file per group of addresses, under /v1 (web.ts: the deletion page, outside it)
     src/web/              the deletion page's HTML, script and style
     src/mailer.ts         emails with codes (Resend, or the log locally)
+    src/billing.ts        deletes an account's customer at RevenueCat (nothing locally)
     src/errors.ts         the refusals routes make
     src/log.ts            keeps query values out of the log
     src/auth/             passwords, tokens, emailed codes and limits on tries
@@ -50,6 +51,7 @@ features/                 one folder per feature: its screens, components and ho
   settings/               theme, app lock, the CSV export, links to the policy and support
   tour/                   the first look around: tips on the real buttons
   account/                signing in, the sync's schedule and state, Settings' account section
+  billing/                Pro: the RevenueCat store, what the app knows about Pro, the paywall
   lock/                   the app lock: PIN, fingerprint or face, hidden in recent apps
 db/                       the phone's database (SQLite through Drizzle)
   schema.ts               tables; run `npm run db:generate` in apps/mobile after changing it
@@ -171,6 +173,32 @@ A build only talks to the server when `EXPO_PUBLIC_SYNC` is `on` and `EXPO_PUBLI
 second as an EAS environment variable once a server is deployed. Without both, no account screen
 shows and the app behaves as before.
 
+## Pro
+
+- `features/billing` is the only place that knows about RevenueCat (`revenueCat.ts`, behind the
+  `Store` interface in `store.ts`). A build sells Pro only when `EXPO_PUBLIC_REVENUECAT_KEY` (the
+  public Google Play key) is set, read in `features/billing/config.ts`; **a build without it has no
+  billing and nothing in it is locked**, so a production profile must set it. `eas.json` doesn't:
+  set it as an EAS environment variable.
+- `BillingProvider` keeps the last answer in the `pro_cache` setting, with whose it is and when it
+  ends, so Pro works offline until it runs out. `app/_layout.tsx` tells it who is signed in (the
+  RevenueCat user ID is the account's ID); billing never imports the account feature.
+- `usePro()` says whether the Pro views are open; `useBilling().subscribed` whether there is a
+  subscription. What is locked (plan section 11): a third asset (every asset counts, inactive
+  ones too), and the ranking, yield and payback. Nothing is ever hidden from the totals.
+- The store answers only count once it has confirmed it is showing this account's purchases (`logIn`
+  finished); until then, and after a failed `logIn` while offline, the saved answer stands and the
+  next foreground tries again. Buying and restoring wait for that, and fail if the account isn't known.
+- Until the account is known (cold start), the last saved answer is used whoever it was for; once
+  known, an answer saved for anyone else is ignored. Signing out saves "nobody, no Pro", which also
+  replaces a deleted account's row.
+- A saved answer stops counting at its end date. There is no grace period: a renewal that happened
+  while the phone was offline shows up when it next reaches the store (plan section 11).
+- The asset limit lives only in the app (`canAddAsset`): assets that arrive by sync still count and
+  are never hidden. A free account that saves its last free asset is not interrupted by the offer.
+- The server needs `REVENUECAT_SECRET_KEY` in production, only to delete a customer. The app
+  config refuses an EAS `production` build without `EXPO_PUBLIC_REVENUECAT_KEY`.
+
 ## Privacy and deleting an account
 
 - The privacy policy is a static page in `site/` (see `site/README.md`); it has blanks to fill in
@@ -181,10 +209,11 @@ shows and the app behaves as before.
   checks the policy agrees.
 - Deleting an account in the app (`features/account/DeleteAccountScreen.tsx`) calls
   `DELETE /v1/me`. Only if the server agrees is the phone's data wiped; the phone is then signed out
-  even if the wipe fails, and the screen says some data is still there. The screen always shows the
-  Google Play warning (there is no Pro yet; Phase 8 makes it conditional, and also asks RevenueCat
-  to delete the customer).
+  even if the wipe fails, and the screen says some data is still there. The screen shows the
+  Google Play warning only while there is a subscription (`useBilling().subscribed`). The server
+  asks RevenueCat to delete the customer before it deletes any row, so a RevenueCat failure leaves
+  the account whole and the person can try again.
 - Deleting it in a browser uses the page the API serves at `/delete-account`
-  (`apps/api/src/routes/web.ts`): same address as the API, so no cross-site permission, and it
+  (`apps/api/src/routes/web.ts`; it always shows the Play warning, since nobody is signed in to know): same address as the API, so no cross-site permission, and it
   sends a policy that forbids inline scripts and styles. It shows `SUPPORT_EMAIL` and
   `DEVELOPER_NAME` when set (Play asks for both).
