@@ -20,6 +20,7 @@ export {
   SYNC_ACCOUNT,
   SYNC_DETACHED,
   THEME,
+  PRO_CACHE,
   TOUR_DONE,
   type SettingKey,
 } from './settings';

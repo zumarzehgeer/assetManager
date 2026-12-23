@@ -9,6 +9,7 @@ export default function AssetRoute() {
       id={id}
       onEdit={() => router.push({ pathname: '/asset-form', params: { id } })}
       onGone={() => router.back()}
+      onUpgrade={() => router.push('/paywall')}
       onOpenEntry={(entryId) => router.push({ pathname: '/entry/[id]', params: { id: entryId } })}
     />
   );

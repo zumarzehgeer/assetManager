@@ -16,6 +16,7 @@ import {
   UpdateRequiredScreen,
   useAccount,
 } from '@/features/account';
+import { BillingProvider, useBilling } from '@/features/billing';
 import { AppLock } from '@/features/lock';
 import { fontAssets, headerOptions, navigationTheme } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
@@ -35,6 +36,19 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
       <ErrorScreen onRetry={retry} />
     </ThemeProvider>
   );
+}
+
+/** Tells the store whose purchases these are, once that is known. */
+function BillingIdentity() {
+  const { signedIn, user } = useAccount();
+  const { identify } = useBilling();
+  const userId = user?.id;
+  useEffect(() => {
+    // Not while the saved sign-in is still being read, or the server hasn't said who it is.
+    if (userId) identify(userId);
+    else if (signedIn === false) identify(null);
+  }, [signedIn, userId, identify]);
+  return null;
 }
 
 function RootNavigator() {
@@ -69,6 +83,7 @@ function RootNavigator() {
           <Stack.Screen name="verify-email" options={{ title: 'Confirm email' }} />
           <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
           <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
+          <Stack.Screen name="paywall" options={{ title: 'Pro' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
           <Stack.Screen name="preview-home" options={{ title: 'Home preview' }} />
           <Stack.Screen name="database" options={{ title: 'Database check' }} />
@@ -106,9 +121,12 @@ function App() {
     <SafeAreaProvider>
       <ThemeProvider initialPreference={theme === 'light' || theme === 'dark' ? theme : 'system'}>
         <AccountProvider>
-          <AppLock>
-            <RootNavigator />
-          </AppLock>
+          <BillingProvider>
+            <BillingIdentity />
+            <AppLock>
+              <RootNavigator />
+            </AppLock>
+          </BillingProvider>
         </AccountProvider>
       </ThemeProvider>
     </SafeAreaProvider>

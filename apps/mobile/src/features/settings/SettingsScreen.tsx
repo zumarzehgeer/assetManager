@@ -7,6 +7,7 @@ import { Linking } from 'react-native';
 
 import { LAST_EXPORT, setSetting, THEME, useSetting } from '@/db';
 import { AccountSection } from '@/features/account';
+import { useBilling } from '@/features/billing';
 import { ConfirmIdentity, PinSetup, useAppLock } from '@/features/lock';
 import { useToday } from '@/lib';
 import { useTheme, type ThemePreference } from '@/theme';
@@ -31,8 +32,14 @@ const THEMES: { value: ThemePreference; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
-export function SettingsScreen() {
+export interface SettingsScreenProps {
+  /** Open the Pro screen. */
+  onOpenPro: () => void;
+}
+
+export function SettingsScreen({ onOpenPro }: SettingsScreenProps) {
   const { privacyUrl, supportEmail } = aboutLinks;
+  const billing = useBilling();
   const { preference, setPreference, spacing } = useTheme();
   const today = useToday();
   const lock = useAppLock();
@@ -114,6 +121,25 @@ export function SettingsScreen() {
           />
         ) : null}
       </Card>
+
+      {billing.available ? (
+        <>
+          <SectionHeader title="Pro" />
+          <Card style={{ gap: spacing.md }}>
+            <Text>
+              {billing.subscribed
+                ? 'You have Asset Manager Pro.'
+                : 'Pro has no limit on assets, and ranks them by what they earn.'}
+            </Text>
+            <Button
+              label={billing.subscribed ? 'Manage Pro' : 'See Pro'}
+              variant="secondary"
+              onPress={onOpenPro}
+              fullWidth
+            />
+          </Card>
+        </>
+      ) : null}
 
       <AccountSection />
 

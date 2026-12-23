@@ -60,7 +60,7 @@ async function show(pin: string | null = null) {
   await renderWithTheme(
     <ToastProvider>
       <AppLock>
-        <SettingsScreen />
+        <SettingsScreen onOpenPro={jest.fn()} />
       </AppLock>
     </ToastProvider>,
   );

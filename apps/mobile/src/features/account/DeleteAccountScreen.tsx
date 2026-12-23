@@ -8,6 +8,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 
+import { useBilling } from '@/features/billing';
 import { Button, ConfirmDialog, Screen, Text, TextField, useToast } from '@/ui';
 
 import { useAccount } from './account';
@@ -23,6 +24,9 @@ const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 /** Asks for the password, then once more, before the account and this phone's data go (F25). */
 export function DeleteAccountScreen() {
   const account = useAccount();
+  const { available, ready, subscribed } = useBilling();
+  // Until the saved answer has been read it is not known, and the warning is the safer thing to show.
+  const mayHaveSubscription = available && (!ready || subscribed);
   const toast = useToast();
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<ReturnType<typeof formErrors>>(null);
@@ -77,15 +81,19 @@ export function DeleteAccountScreen() {
         your data from this phone. Backups kept by our hosting provider are removed within{' '}
         {BACKUP_RETENTION_DAYS} days.
       </Text>
-      <Text color="warning">
-        {SUBSCRIPTION_NOT_CANCELLED} Cancel it in Google Play first if you have one.
-      </Text>
-      <Button
-        label="Open Google Play subscriptions"
-        variant="secondary"
-        onPress={() => void Linking.openURL(PLAY_SUBSCRIPTIONS_URL)}
-        fullWidth
-      />
+      {mayHaveSubscription ? (
+        <>
+          <Text color="warning">
+            {SUBSCRIPTION_NOT_CANCELLED} Cancel your Pro subscription in Google Play first.
+          </Text>
+          <Button
+            label="Open Google Play subscriptions"
+            variant="secondary"
+            onPress={() => void Linking.openURL(PLAY_SUBSCRIPTIONS_URL)}
+            fullWidth
+          />
+        </>
+      ) : null}
       <TextField
         label="Password"
         value={password}

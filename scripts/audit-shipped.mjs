@@ -6,7 +6,12 @@ import { spawnSync } from 'node:child_process';
 // (expo-sharing > config-plugins > xcode > simple-plist). It parses iOS project
 // files at build time; this app is Android only and nothing ships it.
 // Remove this once Expo's tooling moves to a patched plist.
-const ALLOWED = new Set(['GHSA-rwwr-mcmf-whxp']);
+// GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr: domutils <= 4.0.2 (heavy CPU on huge or deeply
+// nested documents; a feed parser's media objects). Reached only through react-native-svg >
+// css-select, whose markup-parsing paths the app never uses: it only draws its bundled icons
+// (lucide-react-native) and passes no markup from outside.
+// Remove these once react-native-svg moves to a patched domutils.
+const ALLOWED = new Set(['GHSA-rwwr-mcmf-whxp', 'GHSA-42h4-gpjh-8xhf', 'GHSA-67qx-9g9r-35qr']);
 
 const run = spawnSync('npm audit --omit=dev --json', {
   encoding: 'utf8',
