@@ -76,8 +76,11 @@
         we never see your card.
       </li>
       <li>
-        <strong>Crash reports,</strong> if they are turned on. They describe what went wrong in the
-        app and are set up to leave out your name and your entries.
+        <strong>Crash reports,</strong> if they are turned on, sent to Sentry. A report says what
+        kind of error happened, which part of the app's code it was in, and your phone's model and
+        Android version. We strip out your name, email, IP address, and your entries and amounts
+        before it is sent, but an error message could in rare cases still contain a word from the
+        app. They are kept for <span class="fill">[FILL IN: how long Sentry keeps reports]</span>.
       </li>
     </ul>
     <p>

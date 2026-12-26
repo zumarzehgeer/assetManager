@@ -1,0 +1,25 @@
+# Enter a balance and see the runway (plan Phase 9).
+#
+# NOT YET RUN: written from the screens' labels, without an emulator to try them on. Run
+# each once (docs/RELEASE_CHECKS.md) and fix any selector that does not match.
+#
+# WARNING: this wipes the app's data. Run it on an emulator, never on a phone you log on.
+#   maestro test -e APP_ID=com.zumarzehgeer.assetmanager apps/mobile/e2e/runway.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Skip setup'
+- tapOn: 'Skip tour'
+- tapOn: 'More'
+- tapOn: 'Runway'
+- assertVisible: 'Enter your cash and bank balance'
+- tapOn: 'Enter balance'
+- tapOn: '5'
+- tapOn: '0'
+- tapOn: '0'
+- tapOn: '0'
+- tapOn: '0'
+- tapOn: 'Save balance'
+- assertVisible: 'Balance saved'
+- assertVisible: 'Your cash'

@@ -1,0 +1,20 @@
+# Export the data from Settings: the share sheet should open (plan Phase 9).
+#
+# NOT YET RUN: written from the screens' labels, without an emulator to try them on. Run
+# each once (docs/RELEASE_CHECKS.md) and fix any selector that does not match.
+#
+# WARNING: this wipes the app's data. Run it on an emulator, never on a phone you log on.
+#   maestro test -e APP_ID=com.zumarzehgeer.assetmanager apps/mobile/e2e/export.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Skip setup'
+- tapOn: 'Skip tour'
+- tapOn: 'More'
+- tapOn: 'Settings'
+- tapOn: 'Export to CSV'
+# Android's own share sheet, whose wording is the phone's.
+- assertVisible:
+    text: '.*(Share|Save|Send).*'
+- back

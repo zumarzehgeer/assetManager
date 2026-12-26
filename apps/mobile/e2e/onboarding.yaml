@@ -1,0 +1,19 @@
+# First run: choose essentials, skip the balance and the lock, land on Home (plan Phase 9).
+#
+# NOT YET RUN: written from the screens' labels, without an emulator to try them on. Run
+# each once (docs/RELEASE_CHECKS.md) and fix any selector that does not match.
+#
+# WARNING: this wipes the app's data. Run it on an emulator, never on a phone you log on.
+#   maestro test -e APP_ID=com.zumarzehgeer.assetmanager apps/mobile/e2e/onboarding.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Skip setup'
+- tapOn: 'Next'
+- assertVisible: 'What do you have today?'
+- tapOn: 'Skip for now'
+- assertVisible: 'Lock the app?'
+- tapOn: 'Skip the lock'
+- tapOn: 'Skip tour'
+- assertVisible: 'Money out'

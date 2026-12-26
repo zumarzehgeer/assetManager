@@ -42,6 +42,7 @@
           "configureAndroidBackup": false
         }
       ],
+      "@sentry/react-native/expo",
       "./plugins/withBackupRules"
     ],
     "experiments": {

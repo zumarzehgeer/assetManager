@@ -8,13 +8,21 @@
       "developmentClient": true,
       "distribution": "internal",
       "autoIncrement": true,
-      "env": { "APP_VARIANT": "development", "EXPO_PUBLIC_SYNC": "on" }
+      "env": {
+        "APP_VARIANT": "development",
+        "EXPO_PUBLIC_SYNC": "on",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "preview": {
       "distribution": "internal",
       "autoIncrement": true,
       "android": { "buildType": "apk" },
-      "env": { "APP_VARIANT": "production", "EXPO_PUBLIC_SYNC": "off" }
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_SYNC": "off",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
+      }
     },
     "production": {
       "autoIncrement": true,

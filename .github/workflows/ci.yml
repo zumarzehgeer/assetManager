@@ -36,6 +36,9 @@ jobs:
       - name: Audit what ships
         run: node scripts/audit-shipped.mjs
 
+      - name: Look for secrets in the repo
+        run: node scripts/scan-secrets.mjs
+
       - name: Lint
         run: npm run lint
 
@@ -49,3 +52,14 @@ jobs:
         run: npm test
         env:
           TEST_DATABASE_URL: postgres://postgres:ci_only@localhost:5432/postgres
+
+      # The same bundle Play would get, so a secret that slipped into the app shows up here, and
+      # so a change that breaks bundling fails before a build is made.
+      - name: Bundle the app and look for secrets in it
+        working-directory: apps/mobile
+        env:
+          # Source maps are uploaded by EAS production builds, not here.
+          SENTRY_DISABLE_AUTO_UPLOAD: 'true'
+        run: |
+          npx expo export --platform android --output-dir "$RUNNER_TEMP/bundle"
+          node ../../scripts/scan-secrets.mjs "$RUNNER_TEMP/bundle"

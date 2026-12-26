@@ -17,6 +17,7 @@ import type { Config } from './config';
 import type { Db } from './db/client';
 import { ApiFailure } from './errors';
 import { forLog } from './log';
+import type { ReportError } from './monitoring';
 import { createMailer, type SendEmail } from './mailer';
 import { accountRoutes } from './routes/account';
 import { authRoutes } from './routes/auth';
@@ -33,6 +34,7 @@ export async function buildApp({
   logger = true,
   sendEmail,
   removeCustomer,
+  reportError,
 }: {
   config: Config;
   db: Db;
@@ -41,6 +43,8 @@ export async function buildApp({
   sendEmail?: SendEmail;
   /** Tests pass their own, so nothing is sent to RevenueCat. */
   removeCustomer?: RemoveCustomer;
+  /** Where a failure the server could not handle goes, besides the log. */
+  reportError?: ReportError;
 }) {
   const app = fastify({
     logger,
@@ -67,6 +71,7 @@ export async function buildApp({
     if (status < 500) return answer(status, { code: 'invalid_request', message: error.message });
     // Anything else may mention tables or values, so it goes to the log only.
     request.log.error(forLog(error), 'request failed');
+    reportError?.(error);
     return answer(500, { code: 'server_error', message: 'Something went wrong.' });
   });
   app.setNotFoundHandler((_request, reply) =>
