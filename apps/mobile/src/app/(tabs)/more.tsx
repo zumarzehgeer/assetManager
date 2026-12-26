@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import {
+  Bug,
   CalendarClock,
   Compass,
   Database,
@@ -13,10 +14,12 @@ import {
 } from 'lucide-react-native';
 
 import { setSetting, TOUR_DONE } from '@/db';
-import { Card, ListRow, Screen, SectionHeader, useAction } from '@/ui';
+import { reportError } from '@/shell';
+import { Card, ListRow, Screen, SectionHeader, useAction, useToast } from '@/ui';
 
 export default function MoreScreen() {
   const run = useAction();
+  const toast = useToast();
   return (
     <Screen>
       <SectionHeader title="Your numbers" />
@@ -111,6 +114,18 @@ export default function MoreScreen() {
               subtitle="Add a test row and see that it stays"
               onPress={() => router.push('/database')}
               chevron
+              divider
+            />
+            <ListRow
+              icon={Bug}
+              title="Send a test crash report"
+              subtitle="Reaches Sentry only when this build has a DSN"
+              onPress={() => {
+                const sent = reportError(new Error('Test report from the Developer section'));
+                toast.show({
+                  message: sent ? 'Test report sent' : 'This build has no crash reports',
+                });
+              }}
             />
           </Card>
         </>

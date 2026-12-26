@@ -13,6 +13,7 @@ apps/
     src/routes/           one file per group of addresses, under /v1 (web.ts: the deletion page, outside it)
     src/web/              the deletion page's HTML, script and style
     src/mailer.ts         emails with codes (Resend, or the log locally)
+    src/monitoring.ts     crash reports to Sentry, off without a DSN, stripped of personal details
     src/billing.ts        deletes an account's customer at RevenueCat (nothing locally)
     src/errors.ts         the refusals routes make
     src/log.ts            keeps query values out of the log
@@ -172,6 +173,21 @@ A build only talks to the server when `EXPO_PUBLIC_SYNC` is `on` and `EXPO_PUBLI
 (`features/account/config.ts`). `eas.json` sets the first per profile (off for `preview`); set the
 second as an EAS environment variable once a server is deployed. Without both, no account screen
 shows and the app behaves as before.
+
+## Crash reports, and the release checks
+
+- Crashes are reported to Sentry only in a build that has a DSN (`EXPO_PUBLIC_SENTRY_DSN` in the app,
+  read in `shell/monitoring.ts`; `SENTRY_DSN` on the server, `apps/api/src/monitoring.ts`). Both run
+  every report through `scrubReport` (`packages/contracts/src/scrub.ts`): no user, request, extra
+  data, breadcrumbs or machine name, and emails, tokens and numbers in messages are replaced. The
+  server's SDK collects headers, cookies, queries and bodies unless told not to, so
+  its `dataCollection` is switched off explicitly (a test checks it).
+- Source maps are uploaded by the Sentry plugin in `production` EAS builds only; the other profiles
+  set `SENTRY_DISABLE_AUTO_UPLOAD`. `metro.config.js` uses Sentry's wrapper so a crash is matched to
+  its maps.
+- CI also runs `scripts/scan-secrets.mjs` on the repo, and bundles the Android app and scans that.
+- `db/performance.test.ts` runs the reads Home, Entries and Assets do over 6,000 entries.
+- What needs a phone or a live service is in `docs/RELEASE_CHECKS.md`.
 
 ## Pro
 

@@ -21,6 +21,8 @@ const fields = z.object({
   /** Without these, emails are written to the log instead of sent. */
   RESEND_API_KEY: blankIsUnset(z.string().min(1)),
   EMAIL_FROM: blankIsUnset(z.string().min(3)),
+  /** Where crash reports go. Without it the server reports nothing. */
+  SENTRY_DSN: blankIsUnset(z.url()),
   /** Lets deleting an account also delete its customer at RevenueCat. */
   REVENUECAT_SECRET_KEY: blankIsUnset(z.string().min(1)),
   /** Shown on the page for deleting an account, for people who can't sign in. */

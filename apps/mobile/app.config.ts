@@ -21,6 +21,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   const dev = process.env.APP_VARIANT !== 'production';
   const base = config as ExpoConfig;
 
+  // A crash in a production build with no reporting would go unseen; this only warns, because
+  // Sentry is not what makes the app work.
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !process.env.EXPO_PUBLIC_SENTRY_DSN) {
+    console.warn('EXPO_PUBLIC_SENTRY_DSN is not set: this build will not report crashes.');
+  }
+  if (process.env.EAS_BUILD_PROFILE === 'production' && !process.env.SENTRY_AUTH_TOKEN) {
+    console.warn('SENTRY_AUTH_TOKEN is not set: source maps will not upload.');
+  }
+
   return {
     ...base,
     name: dev ? `${base.name} DEV` : base.name,

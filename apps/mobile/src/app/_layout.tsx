@@ -18,18 +18,22 @@ import {
 } from '@/features/account';
 import { BillingProvider, useBilling } from '@/features/billing';
 import { AppLock } from '@/features/lock';
-import { fontAssets, headerOptions, navigationTheme } from '@/shell';
+import { fontAssets, headerOptions, navigationTheme, reportError, startMonitoring } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
 import { ErrorScreen, ToastProvider } from '@/ui';
 
+startMonitoring();
 void SplashScreen.preventAutoHideAsync();
 
 /** Any crash inside a screen lands here instead of closing the app. */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   // A failure during startup happens while the splash screen is still up.
   useEffect(() => {
     void SplashScreen.hideAsync();
   }, []);
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
 
   return (
     <ThemeProvider>

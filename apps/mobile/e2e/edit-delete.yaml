@@ -1,0 +1,27 @@
+# Add an entry, open it from Entries, delete it, and undo the delete (plan Phase 9).
+#
+# NOT YET RUN: written from the screens' labels, without an emulator to try them on. Run
+# each once (docs/RELEASE_CHECKS.md) and fix any selector that does not match.
+#
+# WARNING: this wipes the app's data. Run it on an emulator, never on a phone you log on.
+#   maestro test -e APP_ID=com.zumarzehgeer.assetmanager apps/mobile/e2e/edit-delete.yaml
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+- tapOn: 'Skip setup'
+- tapOn: 'Skip tour'
+- tapOn: 'Add entry'
+- tapOn: '4'
+- tapOn: '5'
+- tapOn: '0'
+- tapOn: 'Groceries'
+- tapOn: 'Entries'
+- tapOn:
+    text: 'Groceries'
+    index: 0
+- assertVisible: 'Save entry'
+- tapOn: 'Delete'
+- assertVisible: 'Entry deleted'
+- tapOn: 'Undo'
+- assertVisible: 'Groceries'
