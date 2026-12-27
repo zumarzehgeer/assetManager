@@ -23,6 +23,8 @@ apps/
     test/                 against a real Postgres in CI, an embedded one (PGlite) locally
                           test/phones.test.ts syncs the app's own database code with this server,
                           so db/ and lib/api.ts must stay free of Expo and `@/` imports
+render.yaml               the server on Render (free); the database is on Neon
+.github/workflows/        ci.yml, keepalive.yml (keeps Render awake), backup.yml (daily encrypted dump)
 packages/
   core/                   pure money calculations: no React, no database, fully unit-tested
   contracts/              Zod schemas shared by the app and the API
@@ -166,6 +168,12 @@ import fails `npm run lint` and CI.
 - **Exports:** named exports everywhere, except route files, which expo-router requires to export a default.
 - **Money:** always integer paise (`Paise`). Convert at the edges with `parseRupeesToPaise` and `formatINR`.
 - **Path alias:** `@/` is `apps/mobile/src/`.
+
+## Deployment
+
+The server runs on Render's free web service and the database on Neon's free plan, until about 100
+paying customers (decision of 27 Dec 2026). Steps, limits, the test-mode and live-mode switch,
+backups and the plan for moving are in `docs/DEPLOYMENT.md`.
 
 ## Turning sync on
 

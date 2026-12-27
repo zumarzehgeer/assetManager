@@ -1,0 +1,28 @@
+# Render's free server sleeps after about 15 minutes without a request, and the first request
+# after that takes up to a minute. This asks for /v1/config every 10 minutes to keep it awake.
+# /v1/config does not touch the database, so Neon's database can still sleep.
+#
+# Needs the repository variable API_URL (Settings > Secrets and variables > Actions > Variables),
+# for example https://asset-manager-api.onrender.com. Without it this does nothing.
+# GitHub switches scheduled workflows off after 60 days with no activity in the repository:
+# re-enable it from the Actions tab if that happens.
+name: Keep the server awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ask for /v1/config
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "API_URL is not set; nothing to do."; exit 0; fi
+          curl --fail --silent --show-error --max-time 90 --retry 2 "$API_URL/v1/config"

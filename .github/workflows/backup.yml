@@ -1,0 +1,76 @@
+# A daily copy of the database, encrypted, in a private bucket. Neon's free plan keeps only a
+# short history, so this is the backup. The repository is public: nothing here may be uploaded as
+# a workflow artifact, because anyone could download it.
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   BACKUP_DATABASE_URL    Neon's direct connection string (Postgres 17)
+#   BACKUP_PASSPHRASE      a long random phrase; keep a copy somewhere other than GitHub
+#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET   a private Cloudflare R2 bucket
+# Until they are all set this run FAILS, on purpose: a green run must mean a backup exists.
+# Delete old copies with a lifecycle rule on the bucket (30 days).
+# How to restore one: docs/DEPLOYMENT.md.
+name: Back up the database
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 in India
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The runner's own pg_dump is older than Neon's Postgres, and would refuse to dump it.
+      # The key is checked against the fingerprint PostgreSQL publishes for its apt repository.
+      - name: Install the Postgres 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          gpg --show-keys --with-colons /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            | grep -q '^fpr:::::::::B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8:$'
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Check, dump, encrypt, upload and verify
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          # R2 does not accept the checksums newer AWS CLI versions add on their own.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          set -euo pipefail
+          missing=""
+          for name in DATABASE_URL PASSPHRASE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY ACCOUNT_ID BUCKET; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Backup settings are missing (see the secrets listed in this file):$missing"
+            exit 1
+          fi
+          umask 077
+          file="asset-manager-$(date -u +%Y-%m-%d).dump.gpg"
+          # A file, not --passphrase on the command line, which other processes could read.
+          printf '%s' "$PASSPHRASE" > "$RUNNER_TEMP/passphrase"
+          pg17=/usr/lib/postgresql/17/bin
+          "$pg17/pg_dump" --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" \
+                --symmetric --cipher-algo AES256 -o "$file"
+          # It must open again with the passphrase and contain the users table's data, not just a schema.
+          gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" --decrypt "$file" \
+            | "$pg17/pg_restore" --list | grep 'TABLE DATA public users ' > /dev/null
+          endpoint="https://$ACCOUNT_ID.r2.cloudflarestorage.com"
+          aws s3 cp "$file" "s3://$BUCKET/$file" --endpoint-url "$endpoint"
+          # And it must be in the bucket, at the size that was written.
+          size=$(stat -c %s "$file")
+          test "$(aws s3api head-object --bucket "$BUCKET" --key "$file" --endpoint-url "$endpoint" --query ContentLength --output text)" = "$size"
+          rm -f "$RUNNER_TEMP/passphrase"

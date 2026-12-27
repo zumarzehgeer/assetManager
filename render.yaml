@@ -1,0 +1,43 @@
+# Render Blueprint: the API on Render's free web service. The database is on Neon (not here).
+# Steps and the reasons for each choice: docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: asset-manager-api
+    runtime: node
+    plan: free
+    # Singapore is the nearest free region to India.
+    region: singapore
+    branch: main
+    autoDeployTrigger: commit
+    # Only the API and what it needs, not the phone app's tools: the free builder has 512 MB.
+    # (--ignore-scripts skips the repo's git-hook setup, which a server has no use for.)
+    buildCommand: npm ci -w apps/api --include-workspace-root --omit=dev --ignore-scripts
+    # Free services cannot run a pre-deploy command, so the database is brought up to date first.
+    # This runs on every start, including each wake after sleep: that wakes Neon too, and a failed
+    # migration stops the server from starting (the old version keeps running).
+    startCommand: npm run db:migrate -w apps/api && npm run start -w apps/api
+    # /v1/config, not /v1/health: Render checks all day, and /v1/health queries the database,
+    # which would keep Neon awake and use up its free compute hours.
+    healthCheckPath: /v1/config
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      # `development` until the domain and Resend exist (emails are then printed in the log);
+      # `production` after. See "Switching to live mode" in docs/DEPLOYMENT.md.
+      - key: NODE_ENV
+        sync: false
+      # Neon's direct (not pooled) connection string, ending in ?sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Render makes a long random value once and keeps it.
+      - key: JWT_SECRET
+        generateValue: true
+      # Render's load balancer is one proxy in front of the server.
+      - key: TRUST_PROXY_HOPS
+        value: '1'
+      - key: MIN_APP_VERSION
+        value: '0.0.0'
+      # Not listed here on purpose: SENTRY_DSN, RESEND_API_KEY, EMAIL_FROM, REVENUECAT_SECRET_KEY,
+      # SUPPORT_EMAIL, DEVELOPER_NAME. They are added in Render's dashboard when needed (the table
+      # in docs/DEPLOYMENT.md says when), because a Blueprint would prompt for each one at creation
+      # and would reset a value that was added by hand.
