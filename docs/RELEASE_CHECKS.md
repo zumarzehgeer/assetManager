@@ -90,7 +90,8 @@ source maps, and its crash reports will show minified code.
 Do this once the production database exists, and again after any change of host or plan. The point
 is to know a backup works before it is needed.
 
-1. In the host's dashboard, confirm daily backups are on and the newest one is under 24 hours old.
+1. Confirm the newest file in the backup bucket is under 24 hours old (`.github/workflows/backup.yml`
+   writes one daily; the steps are in `docs/DEPLOYMENT.md`, which also has the full restore).
 2. Download or restore the newest backup into a **scratch** database (a new database or a free
    instance, never production). With a plain dump that is:
    ```

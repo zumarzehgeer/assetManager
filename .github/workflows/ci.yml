@@ -63,3 +63,30 @@ jobs:
         run: |
           npx expo export --platform android --output-dir "$RUNNER_TEMP/bundle"
           node ../../scripts/scan-secrets.mjs "$RUNNER_TEMP/bundle"
+
+      # Runs the start command and health path that render.yaml holds, on the Node version Render
+      # uses, against a fresh database: it must install, migrate and answer. Last, so the steps above keep
+      # the repo's own Node.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Start the server the way Render does
+        env:
+          DATABASE_URL: postgres://postgres:ci_only@localhost:5432/deploy_check
+          JWT_SECRET: local_dev_only_ci_deploy_check_0123456789
+          NODE_ENV: development
+          PORT: '3999'
+        run: |
+          PGPASSWORD=ci_only psql -h localhost -U postgres -c 'create database deploy_check'
+          build=$(sed -n 's/^ *buildCommand: //p' render.yaml)
+          start=$(sed -n 's/^ *startCommand: //p' render.yaml)
+          path=$(sed -n 's/^ *healthCheckPath: //p' render.yaml)
+          test -n "$build" && test -n "$start" && test -n "$path"
+          # The same lean install Render does (it removes the dev tools, which nothing after needs).
+          bash -c "$build"
+          # Its own process group, so stopping it stops npm, tsx and node together.
+          setsid bash -c "$start" > "$RUNNER_TEMP/server.log" 2>&1 &
+          server=$!
+          trap 'kill -- -"$server" 2>/dev/null || true; cat "$RUNNER_TEMP/server.log"' EXIT
+          curl --fail --silent --retry 30 --retry-delay 1 --retry-connrefused "http://localhost:3999$path"
+          curl --fail --silent "http://localhost:3999/v1/health"
