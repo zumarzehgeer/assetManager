@@ -10,14 +10,18 @@ export interface Plan {
   trialDays: number | null;
 }
 
-export type Purchase = { done: true; state: ProState } | { done: false };
+/** `pending`: paid by a slow method, such as some UPI apps, and not through yet. */
+export type Purchase = { done: true; state: ProState } | { done: false; pending: boolean };
 
 export interface Store {
-  /** Switches to this account's purchases, or to nobody's. */
-  identify: (userId: string | null) => Promise<ProState>;
+  /**
+   * Switches to this account's purchases. With `null` the last account's stay, as Pro belongs
+   * to the Google Play account and not to the sign-in (D13); `forget` drops those too.
+   */
+  identify: (userId: string | null, forget?: boolean) => Promise<ProState>;
   current: () => Promise<ProState>;
   plans: () => Promise<Plan[]>;
-  /** `done: false` when the person backed out. */
+  /** `done: false` when the person backed out, or the payment is still pending. */
   buy: (planId: string) => Promise<Purchase>;
   restore: () => Promise<ProState>;
   /** Called when the store learns of a change; returns a way to stop. */

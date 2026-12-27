@@ -28,9 +28,15 @@ const DAY = 24 * 60 * 60 * 1000;
 
 let database: Awaited<ReturnType<typeof openTestDb>>;
 let app: Awaited<ReturnType<typeof buildApp>>;
+const reported: unknown[] = [];
 beforeAll(async () => {
   database = await openTestDb();
-  app = await buildApp({ config, db: database.db, logger: false });
+  app = await buildApp({
+    config,
+    db: database.db,
+    logger: false,
+    reportError: (error) => reported.push(error),
+  });
 });
 afterAll(() => database.close());
 
@@ -272,7 +278,12 @@ describe('push and pull', () => {
     rows[20] = entry(uuid());
     // Passes the app's checks and not the database's: too large for its column.
     rows[30] = category({ sortOrder: 3_000_000_000 });
+    reported.length = 0;
     const statuses = await push(who, rows);
+    // One report for the push, which says how many and nothing of what was in them.
+    expect(reported.map(String)).toEqual([
+      expect.stringMatching(/^Error: Sync rows refused \(.*entries missing_parent: 1.*\)$/),
+    ]);
     expect([10, 20, 30].map((i) => statuses[i])).toEqual(['invalid', 'missing_parent', 'invalid']);
     expect(statuses.filter((s) => s === 'accepted')).toHaveLength(SYNC_BATCH_SIZE - 3);
     expect((await pull(who)).rows).toHaveLength(SYNC_BATCH_SIZE - 3);

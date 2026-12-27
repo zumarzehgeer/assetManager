@@ -98,6 +98,36 @@ it('does not carry one account’s Pro over to the next', async () => {
   expect(screen.getByText('free')).toBeOnTheScreen();
 });
 
+it('keeps Pro after signing out, also after a restart offline', async () => {
+  const store = fakeStore({ identify: jest.fn(async () => pro) });
+  await show(store);
+  await act(async () => latest.identify('u1'));
+  await act(async () => latest.identify(null));
+  expect(store.identify).toHaveBeenLastCalledWith(null, false);
+  expect(screen.getByText('pro')).toBeOnTheScreen();
+  await screen.unmount();
+
+  mockSaved = serializeCache('u1', pro);
+  const offline = jest.fn(async () => {
+    throw new Error('offline');
+  });
+  await show(fakeStore({ identify: offline }));
+  await act(async () => latest.identify(null));
+  expect(screen.getByText('pro')).toBeOnTheScreen();
+});
+
+it('drops Pro with a deleted account, even while offline', async () => {
+  const identify = jest.fn<Promise<ProState>, [string | null, boolean?]>(async () => pro);
+  await show(fakeStore({ identify }));
+  await act(async () => latest.identify('u1'));
+  expect(screen.getByText('pro')).toBeOnTheScreen();
+  identify.mockRejectedValue(new Error('offline'));
+  await act(async () => latest.identify(null, true));
+  expect(identify).toHaveBeenLastCalledWith(null, true);
+  expect(screen.getByText('free')).toBeOnTheScreen();
+  expect(mockSetSetting).toHaveBeenLastCalledWith('pro_cache', serializeCache(null, NO_PRO));
+});
+
 it('ignores an answer meant for the account that was signed out', async () => {
   let release: (s: ProState) => void = () => {};
   const store = fakeStore({
@@ -122,7 +152,7 @@ it('follows changes the store pushes, such as a cancelled subscription ending', 
 });
 
 it('turns on after a purchase, and keeps what it was if the person backs out', async () => {
-  const store = fakeStore({ buy: jest.fn(async () => ({ done: false as const })) });
+  const store = fakeStore({ buy: jest.fn(async () => ({ done: false as const, pending: false })) });
   await show(store);
   await act(async () => latest.identify(null));
   await act(async () => {

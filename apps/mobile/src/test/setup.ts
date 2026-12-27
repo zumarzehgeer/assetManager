@@ -8,13 +8,14 @@ jest.mock('@react-native-community/netinfo', () => ({
   default: { addEventListener: jest.fn(() => jest.fn()) },
 }));
 // The real SDK is native code (and ES modules Jest can't load); billing tests give it answers.
-// The two constants hold the SDK's own values (see its errors and offerings typings).
+// The constants hold the SDK's own values (see its errors and offerings typings).
 jest.mock('react-native-purchases', () => ({
   __esModule: true,
   default: {
     configure: jest.fn(),
     logIn: jest.fn(),
     logOut: jest.fn(),
+    isAnonymous: jest.fn(async () => false),
     getCustomerInfo: jest.fn(),
     getOfferings: jest.fn(),
     purchasePackage: jest.fn(),
@@ -23,5 +24,5 @@ jest.mock('react-native-purchases', () => ({
     removeCustomerInfoUpdateListener: jest.fn(),
   },
   PACKAGE_TYPE: { MONTHLY: 'MONTHLY', ANNUAL: 'ANNUAL' },
-  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1' },
+  PURCHASES_ERROR_CODE: { PURCHASE_CANCELLED_ERROR: '1', PAYMENT_PENDING_ERROR: '20' },
 }));

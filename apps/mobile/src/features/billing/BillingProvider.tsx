@@ -43,6 +43,8 @@ export function BillingProvider({ children, store: given }: BillingProviderProps
   const confirmed = useRef<Who | undefined>(undefined);
   /** Goes up on each switch of account, so an answer for the last one is dropped. */
   const switches = useRef(0);
+  /** Whether the store still has to let go of a deleted account. */
+  const forgetting = useRef(false);
   const connecting = useRef<Promise<void> | null>(null);
 
   const commit = useCallback((state: ProState, owner: Who) => {
@@ -58,10 +60,11 @@ export function BillingProvider({ children, store: given }: BillingProviderProps
       switches.current += 1;
       const mine = switches.current;
       confirmed.current = undefined;
-      const attempt = store.identify(owner).then(
+      const attempt = store.identify(owner, forgetting.current).then(
         (state) => {
           if (mine !== switches.current) return;
           confirmed.current = owner;
+          forgetting.current = false;
           commit(state, owner);
         },
         // Offline: the saved answer stays, and the next foreground tries again.
@@ -74,14 +77,16 @@ export function BillingProvider({ children, store: given }: BillingProviderProps
   );
 
   const identify = useCallback(
-    (userId: string | null) => {
-      if (!store || wanted.current === userId) return;
+    (userId: string | null, forget = false) => {
+      if (!store || (wanted.current === userId && !forget)) return;
       wanted.current = userId;
+      forgetting.current = forget;
       setWho(userId);
-      setLive(null);
+      if (forget) commit(NO_PRO, null);
+      else if (userId !== null) setLive(null);
       void connect(userId);
     },
-    [store, connect],
+    [store, connect, commit],
   );
 
   /** Resolves once the store is showing this account's purchases, or fails. */

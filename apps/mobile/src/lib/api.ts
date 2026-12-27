@@ -11,6 +11,7 @@ import {
   tokensSchema,
   userSchema,
   type ApiError,
+  type ChangePasswordRequest,
   type LoginRequest,
   type PasswordResetConfirm,
   type PushRequest,
@@ -217,6 +218,14 @@ export function createApiClient({
     deleteAccount: (password: string) => request('DELETE', '/me', { body: { password } }),
     verifyEmail: (code: string) => request('POST', '/auth/verify-email', { body: { code } }),
     resendCode: () => request('POST', '/auth/verify-email/resend'),
+    /** Signs every other device out; this one carries on with the new tokens it is given. */
+    async changePassword(body: ChangePasswordRequest) {
+      const mine = generation;
+      const session = await saved();
+      const fresh = await request('POST', '/auth/change-password', { schema: tokensSchema, body });
+      current(mine);
+      if (session) await setSession({ ...fresh, user: { id: session.userId } });
+    },
     /** Ends this phone's session at the server if it can, and always here. */
     async signOut() {
       const session = await saved();

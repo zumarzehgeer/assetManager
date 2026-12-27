@@ -6,7 +6,7 @@ import { useTheme } from '@/theme';
 import { Button, SAVE_FAILED, Text, TextField, useAction } from '@/ui';
 
 import { useAppLock } from './AppLock';
-import { PIN_PATTERN } from './pin';
+import { MAX_PIN, MIN_PIN, PIN_PATTERN } from './pin';
 
 export interface PinSetupProps {
   onDone: () => void;
@@ -23,7 +23,7 @@ export function PinSetup({ onDone, changing = false }: PinSetupProps) {
   const run = useAction({ once: true, onError: () => setProblem(SAVE_FAILED) });
 
   const save = () => {
-    if (!PIN_PATTERN.test(pin)) return setProblem('Use 4 to 8 digits.');
+    if (!PIN_PATTERN.test(pin)) return setProblem(`Use ${MIN_PIN} to ${MAX_PIN} digits.`);
     if (pin !== again) return setProblem("The two PINs don't match.");
     void run(async () => {
       await enable(pin);
@@ -41,7 +41,7 @@ export function PinSetup({ onDone, changing = false }: PinSetupProps) {
       }}
       keyboardType="number-pad"
       secureTextEntry
-      maxLength={8}
+      maxLength={MAX_PIN}
     />
   );
 

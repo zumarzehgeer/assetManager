@@ -3,7 +3,7 @@ import { renderHook } from '@testing-library/react-native';
 import { useEntries } from './hooks';
 
 let mockLive: { data: unknown[]; updatedAt?: Date; error?: Error };
-jest.mock('drizzle-orm/expo-sqlite', () => ({ useLiveQuery: () => mockLive }));
+jest.mock('./useLiveRows', () => ({ useLiveRows: () => mockLive }));
 jest.mock('./client', () => {
   const chain: unknown = new Proxy(() => chain, { get: () => chain });
   return { getDb: () => chain };
@@ -26,7 +26,7 @@ describe('useEntries', () => {
     );
     expect(result.current).toEqual(november);
 
-    // Drizzle keeps the old data until the new query answers.
+    // The old data stays until the new query answers.
     await rerender({ month: '2026-12' });
     expect(result.current).toBeUndefined();
 

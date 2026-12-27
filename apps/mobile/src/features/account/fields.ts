@@ -8,6 +8,7 @@ export const PASSWORD_RULE = 'Use 8 to 128 characters.';
 const FIELD_TEXT = {
   email: 'Enter a valid email address.',
   password: 'Enter your password.',
+  currentPassword: 'Enter your current password.',
   newPassword: PASSWORD_RULE,
   name: 'Enter your name.',
   code: 'Enter the 6-digit code.',

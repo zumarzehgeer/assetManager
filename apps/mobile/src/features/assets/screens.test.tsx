@@ -307,3 +307,11 @@ describe('Free accounts', () => {
     expect(screen.queryByText('Paying for itself')).toBeNull();
   });
 });
+
+it('says so when what you were changing has gone', async () => {
+  const onDone = jest.fn();
+  await show(<AssetFormScreen id="gone" onDone={onDone} onUpgrade={jest.fn()} />);
+  expect(screen.getByText('This asset was deleted')).toBeOnTheScreen();
+  await press('Go back');
+  expect(onDone).toHaveBeenCalled();
+});

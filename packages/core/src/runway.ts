@@ -111,7 +111,7 @@ export function runway(input: RunwayInput): Runway {
     month,
     historyStart,
   }).totalPaise;
-  const liabilityOutgoPaise = monthlyLiabilityOutgo(input.liabilities, entries, today);
+  const liabilityOutgoPaise = monthlyLiabilityOutgo(input.liabilities, today);
   const reliableIncomePaise = sum(
     input.rules
       .filter(

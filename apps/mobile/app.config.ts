@@ -16,6 +16,17 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     );
   }
 
+  // The Play build has accounts, and without an address it would quietly ship with none.
+  if (
+    process.env.EAS_BUILD_PROFILE === 'production' &&
+    process.env.EXPO_PUBLIC_SYNC === 'on' &&
+    !process.env.EXPO_PUBLIC_API_URL
+  ) {
+    throw new Error(
+      'Set EXPO_PUBLIC_API_URL as an EAS environment variable (ending in /v1): a production build without it would have no accounts or sync.',
+    );
+  }
+
   // Only a build that says it is the real app gets the real ID, so a local build never can.
   // `eas.json` sets this for build profiles only: set it by hand for other `eas` commands.
   const dev = process.env.APP_VARIANT !== 'production';
@@ -40,7 +51,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     android: {
       ...base.android,
       package: dev ? `${APPLICATION_ID}.dev` : APPLICATION_ID,
-      // Until sync exists, Android's own backup is the only second copy of your data.
+      // Without an account, Android's own backup is the only second copy of your data.
       allowBackup: true,
       // Only needed to notice screenshots, which the app doesn't do; Play restricts them.
       blockedPermissions: [

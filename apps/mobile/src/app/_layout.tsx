@@ -18,6 +18,7 @@ import {
 } from '@/features/account';
 import { BillingProvider, useBilling } from '@/features/billing';
 import { AppLock } from '@/features/lock';
+import { removeOldExports } from '@/features/settings';
 import { fontAssets, headerOptions, navigationTheme, reportError, startMonitoring } from '@/shell';
 import { ThemeProvider, useTheme } from '@/theme';
 import { ErrorScreen, ToastProvider } from '@/ui';
@@ -44,14 +45,14 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 /** Tells the store whose purchases these are, once that is known. */
 function BillingIdentity() {
-  const { signedIn, user } = useAccount();
+  const { signedIn, userId, accountDeleted } = useAccount();
   const { identify } = useBilling();
-  const userId = user?.id;
   useEffect(() => {
-    // Not while the saved sign-in is still being read, or the server hasn't said who it is.
+    // Not while the saved sign-in is still being read. The ID is on the phone, so this doesn't
+    // depend on reaching our server.
     if (userId) identify(userId);
-    else if (signedIn === false) identify(null);
-  }, [signedIn, userId, identify]);
+    else if (signedIn === false) identify(null, accountDeleted);
+  }, [signedIn, userId, accountDeleted, identify]);
   return null;
 }
 
@@ -86,6 +87,7 @@ function RootNavigator() {
           <Stack.Screen name="sign-up" options={{ title: 'Create account' }} />
           <Stack.Screen name="verify-email" options={{ title: 'Confirm email' }} />
           <Stack.Screen name="reset-password" options={{ title: 'Reset password' }} />
+          <Stack.Screen name="change-password" options={{ title: 'Change password' }} />
           <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
           <Stack.Screen name="paywall" options={{ title: 'Pro' }} />
           <Stack.Screen name="design-system" options={{ title: 'Design system' }} />
@@ -114,6 +116,8 @@ export default function RootLayout() {
 /** Everything that needs the database, so it is only drawn once that is ready. */
 function App() {
   const theme = useSetting(THEME);
+
+  useEffect(removeOldExports, []);
 
   useEffect(() => {
     if (theme !== undefined) void SplashScreen.hideAsync();

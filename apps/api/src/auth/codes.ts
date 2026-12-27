@@ -1,5 +1,5 @@
 /** The 6-digit codes sent by email: one live code per person and purpose. */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, lt } from 'drizzle-orm';
 
 import type { Db } from '../db/client';
 import { emailCodes } from '../db/schema';
@@ -32,6 +32,11 @@ export async function issueCode(db: Db, secret: string, userId: string, purpose:
     });
   });
   return code;
+}
+
+/** Removes the codes that have expired, used or not. */
+export async function removeOldCodes(db: Db) {
+  await db.delete(emailCodes).where(lt(emailCodes.expiresAt, new Date().toISOString()));
 }
 
 /** Uses up the code if it is right. A wrong guess counts, and the fifth cancels it. */

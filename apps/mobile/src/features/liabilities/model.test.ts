@@ -33,10 +33,19 @@ describe('summarise', () => {
   });
 
   it('says why a loan no longer counts', () => {
-    expect(only({ balancePaise: 1_000_000 })?.finished).toBe('Paid off');
+    expect(only({ balancePaise: 0 })?.finished).toBe('Paid off');
     expect(only({ endsOn: '2026-11-30' })?.finished).toBe('Ended');
     expect(only({ isActive: false })?.finished).toBe('Marked finished');
   });
+});
+
+it('asks about a loan whose payments add up to its balance, and still counts it', () => {
+  const [car] = summarise(
+    [loan({ balancePaise: 1_000_000 })],
+    [payment('2026-12-05', 1_200_000)],
+    '2026-12-10',
+  );
+  expect(car).toMatchObject({ balancePaise: 0, mayBePaidOff: true, finished: null });
 });
 
 describe('termsText', () => {

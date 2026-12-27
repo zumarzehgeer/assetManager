@@ -3,7 +3,7 @@
  * once more for a minute, in case the answer never arrived (F29); any other reuse means the
  * token was copied, so every token descended from it stops working.
  */
-import { and, eq, isNull, type SQL } from 'drizzle-orm';
+import { and, eq, isNull, lt, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { first, type Db } from '../db/client';
@@ -13,6 +13,8 @@ import { hashToken, newRefreshToken } from './secrets';
 
 export const REFRESH_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 export const GRACE_MS = 60 * 1000;
+/** Kept this long after they expire, so an old copy being used still ends the ones after it. */
+const KEPT_AFTER_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
 
 export async function createRefreshToken(db: Db, userId: string, deviceName?: string | null) {
   const token = newRefreshToken(userId);
@@ -48,16 +50,24 @@ const revokeWhere = async (db: Db, which: SQL) => {
 };
 
 /** Revokes a token and everything that replaced it. */
-async function revokeChain(db: Db, from: string) {
-  let id: string | null = from;
-  while (id) {
-    await revokeWhere(db, eq(refreshTokens.id, id));
-    const [row]: { next: string | null }[] = await db
-      .select({ next: refreshTokens.replacedBy })
-      .from(refreshTokens)
-      .where(eq(refreshTokens.id, id));
-    id = row?.next ?? null;
-  }
+const revokeChain = (db: Db, from: string) =>
+  // In one query, as a phone in daily use leaves a chain of hundreds.
+  revokeWhere(
+    db,
+    sql`${refreshTokens.id} in (
+      with recursive chain (id, next) as (
+        select t.id, t.replaced_by from refresh_tokens t where t.id = ${from}
+        union
+        select t.id, t.replaced_by from refresh_tokens t join chain on t.id = chain.next
+      )
+      select id from chain
+    )`,
+  );
+
+/** Removes the tokens that expired long ago, which can no longer do anything. */
+export async function removeOldTokens(db: Db) {
+  const before = new Date(Date.now() - KEPT_AFTER_EXPIRY_MS).toISOString();
+  await db.delete(refreshTokens).where(lt(refreshTokens.expiresAt, before));
 }
 
 export const revokeAll = (db: Db, userId: string) =>

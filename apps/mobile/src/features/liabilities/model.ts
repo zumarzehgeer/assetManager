@@ -14,6 +14,8 @@ export interface LoanSummary<T extends Liability> {
   loan: T;
   /** Approximate: the entered balance less payments logged since (F32). */
   balancePaise: number;
+  /** Payments add up to the balance, which may only mean interest was counted: ask. */
+  mayBePaidOff: boolean;
   /** Why it no longer counts each month, or null while it does. */
   finished: 'Paid off' | 'Ended' | 'Marked finished' | null;
 }
@@ -25,14 +27,15 @@ export function summarise<T extends Liability>(
 ): LoanSummary<T>[] {
   return loans.map((loan) => {
     const balancePaise = liabilityBalance(loan, entries);
-    const finished = isActiveLiability(loan, entries, today)
+    const finished = isActiveLiability(loan, today)
       ? null
-      : balancePaise === 0
+      : loan.balancePaise === 0
         ? 'Paid off'
         : loan.endsOn !== null && loan.endsOn < today
           ? 'Ended'
           : 'Marked finished';
-    return { loan, balancePaise, finished };
+    const mayBePaidOff = finished === null && balancePaise === 0;
+    return { loan, balancePaise, mayBePaidOff, finished };
   });
 }
 

@@ -13,7 +13,10 @@ import { emailNotVerified } from '../errors';
 import { pullRows } from '../sync/pull';
 import { pushRows } from '../sync/push';
 
-export const syncRoutes: FastifyPluginAsyncZod<AccountDeps> = async (app, { db, config }) => {
+export const syncRoutes: FastifyPluginAsyncZod<AccountDeps> = async (
+  app,
+  { db, config, reportError },
+) => {
   app.addHook('onRequest', requireUser(db, config.JWT_SECRET));
   // Only a confirmed address may sync (F28).
   app.addHook('onRequest', async (request) => {
@@ -30,7 +33,7 @@ export const syncRoutes: FastifyPluginAsyncZod<AccountDeps> = async (app, { db, 
       },
     },
     async (request) => ({
-      results: await pushRows(db, request.userId, request.body.rows, request.log),
+      results: await pushRows(db, request.userId, request.body.rows, request.log, reportError),
     }),
   );
 

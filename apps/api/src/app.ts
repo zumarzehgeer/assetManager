@@ -96,6 +96,7 @@ export async function buildApp({
     config,
     limiter: createLimiter(),
     send,
+    reportError,
     removeCustomer: removeCustomer ?? createCustomerRemover(config, (line) => app.log.info(line)),
   };
   await app.register(webRoutes, { config });

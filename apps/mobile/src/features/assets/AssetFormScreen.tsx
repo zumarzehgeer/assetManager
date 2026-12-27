@@ -16,6 +16,7 @@ import { useTheme } from '@/theme';
 import {
   AmountField,
   Button,
+  DeletedScreen,
   Chip,
   DateField,
   keypadText,
@@ -54,9 +55,12 @@ export function AssetFormScreen({ id, onDone, onUpgrade }: AssetFormScreenProps)
       </Screen>
     );
   }
+  const existing = assets.find((a) => a.id === id);
+  // Never an empty "add" form in place of one that has gone (deleted a moment ago, or by sync).
+  if (id && !existing) return <DeletedScreen what="asset" onBack={onDone} />;
   return (
     <AssetFormGate
-      existing={assets.find((a) => a.id === id)}
+      existing={existing}
       assetCount={assets.length}
       pro={pro}
       onDone={onDone}

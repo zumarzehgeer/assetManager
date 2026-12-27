@@ -53,6 +53,14 @@ describe('the API client', () => {
     expect(seen).toEqual({ method: 'DELETE', body: JSON.stringify({ password: 'secret' }) });
   });
 
+  it('keeps the new tokens after a password change', async () => {
+    const { api, stored } = setup(() => [200, tokens]);
+    await api.setSession(signedIn('access', 'refresh-1'));
+    await api.changePassword({ currentPassword: 'old', newPassword: 'a new password' });
+    expect(stored()).toBe('refresh-2');
+    expect(await api.userId()).toBe('me');
+  });
+
   it('refreshes once, however many requests find the token expired', async () => {
     const { api, asked, stored } = setup((path, token) => {
       if (path === '/auth/refresh') return [200, tokens];

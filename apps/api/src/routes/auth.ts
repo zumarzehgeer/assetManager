@@ -104,12 +104,18 @@ export const authRoutes: FastifyPluginAsyncZod<AccountDeps> = async (app, deps) 
       schema: { security: signedIn, body: verifyEmailRequestSchema, response: { 204: done } },
     },
     async (request, reply) => {
-      const right = await consumeCode(db, secret, request.userId, 'verify', request.body.code);
+      // Together, so a failure in between doesn't use up the code. A wrong code must still be
+      // counted, so this returns rather than throws.
+      const right = await db.transaction(async (tx) => {
+        const matched = await consumeCode(tx, secret, request.userId, 'verify', request.body.code);
+        if (!matched) return false;
+        await tx
+          .update(users)
+          .set({ emailVerifiedAt: new Date().toISOString() })
+          .where(eq(users.id, request.userId));
+        return true;
+      });
       if (!right) throw invalidCode();
-      await db
-        .update(users)
-        .set({ emailVerifiedAt: new Date().toISOString() })
-        .where(eq(users.id, request.userId));
       return reply.code(204).send(null);
     },
   );

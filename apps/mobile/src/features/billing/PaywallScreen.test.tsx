@@ -23,7 +23,7 @@ function billing(over: Partial<Billing> = {}): Billing {
     available: true,
     pro: false,
     plans: jest.fn(async () => [monthly, yearly]),
-    buy: jest.fn(async () => ({ done: false as const })),
+    buy: jest.fn(async () => ({ done: false as const, pending: false })),
     restore: jest.fn(async () => ({ active: false, expiresAt: null, trial: false, renews: false })),
     ...over,
   };
@@ -62,6 +62,14 @@ it('buys the plan that was tapped', async () => {
   await waitFor(() => expect(screen.getByLabelText('Monthly, ₹100.00')).toBeTruthy());
   await press('Monthly, ₹100.00');
   expect(value.buy).toHaveBeenCalledWith('m');
+});
+
+it('says when a payment is still going through, instead of asking to try again', async () => {
+  await show(billing({ buy: jest.fn(async () => ({ done: false as const, pending: true })) }));
+  await waitFor(() => expect(screen.getByLabelText('Monthly, ₹100.00')).toBeTruthy());
+  await press('Monthly, ₹100.00');
+  expect(await screen.findByText(/still going through/)).toBeTruthy();
+  expect(screen.queryByText(/did not go through/)).toBeNull();
 });
 
 it('says when the purchase did not go through', async () => {

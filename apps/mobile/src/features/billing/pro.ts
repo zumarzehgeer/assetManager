@@ -28,22 +28,23 @@ export function stillPro(state: ProState, now: number): boolean {
   return state.active && (state.expiresAt === null || state.expiresAt > now);
 }
 
-/** Whose Pro it is: the signed-in account, or `null` for nobody. */
+/** Whose Pro it is: the signed-in account, or `null` when signed out. */
 export type Who = string | null;
 
 export function serializeCache(who: Who, state: ProState): string {
   return JSON.stringify({ who, ...state });
 }
 
-/** The saved answer, if it is readable and belongs to `who`. */
+/** The saved answer, if it is readable and not another account's. */
 export function parseCache(raw: string | null | undefined, who: Who | undefined): ProState | null {
   if (!raw) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
     const v = value as Record<string, unknown>;
-    // `undefined`: not known yet who is signed in, so take the last answer.
-    if (who !== undefined && v.who !== who) return null;
+    // Signed out, or not known yet who is signed in: the last answer stands, as Pro belongs to
+    // the Google Play account (D13).
+    if (typeof who === 'string' && v.who !== who) return null;
     if (typeof v.active !== 'boolean') return null;
     if (v.expiresAt !== null && typeof v.expiresAt !== 'number') return null;
     return {

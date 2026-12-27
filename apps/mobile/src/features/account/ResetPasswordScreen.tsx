@@ -18,7 +18,7 @@ export function ResetPasswordScreen() {
   const [code, setCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [errors, setErrors] = useState<ReturnType<typeof formErrors>>(null);
-  const { busy, failure, attempt } = useAttempt();
+  const { busy, failure, setFailure, attempt } = useAttempt();
 
   const request = () => {
     const found = formErrors(passwordResetRequestSchema, { email });
@@ -26,8 +26,17 @@ export function ResetPasswordScreen() {
     if (found) return;
     void attempt(async () => {
       await account.requestReset(email);
+      if (sent) toast.show({ message: 'We sent a new code' });
       setSent(true);
+      setCode('');
     });
+  };
+
+  const changeEmail = () => {
+    setSent(false);
+    setCode('');
+    setErrors(null);
+    setFailure(null);
   };
 
   const confirm = () => {
@@ -77,6 +86,12 @@ export function ResetPasswordScreen() {
         loading={busy}
         fullWidth
       />
+      {sent ? (
+        <>
+          <Button label="Send a new code" variant="ghost" onPress={request} disabled={busy} />
+          <Button label="Use another email" variant="ghost" onPress={changeEmail} disabled={busy} />
+        </>
+      ) : null}
     </Screen>
   );
 }

@@ -7,14 +7,7 @@ import {
   rankingStart,
   type Entry,
 } from '@asset-manager/core';
-import {
-  Archive,
-  ArchiveRestore,
-  EllipsisVertical,
-  FileQuestion,
-  Pencil,
-  Trash2,
-} from 'lucide-react-native';
+import { Archive, ArchiveRestore, EllipsisVertical, Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -35,7 +28,7 @@ import {
   Button,
   Card,
   ConfirmDialog,
-  EmptyState,
+  DeletedScreen,
   IconButton,
   LedgerRow,
   ListRow,
@@ -89,18 +82,7 @@ export function AssetDetailScreen({
   const [menu, setMenu] = useState(false);
 
   const asset = assets?.find((a) => a.id === id);
-  if (assets && !asset) {
-    return (
-      <Screen>
-        <EmptyState
-          icon={FileQuestion}
-          title="This asset was deleted"
-          actionLabel="Go back"
-          onAction={onGone}
-        />
-      </Screen>
-    );
-  }
+  if (assets && !asset) return <DeletedScreen what="asset" onBack={onGone} />;
 
   const ready = asset && entries && nets;
   const own = (ready && nets.get(id)) || new Map<string, number>();
