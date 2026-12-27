@@ -7,15 +7,15 @@ lost database means phones re-sync, not that everything is gone.
 
 ## What runs where
 
-| Part               | Where                                            | Why                                                                                              |
-| ------------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| API server         | Render, free web service, Singapore              | Runs our Fastify server unchanged. Free, HTTPS address included (`*.onrender.com`).              |
-| Database           | Neon, free, Singapore (or Mumbai if offered)     | A permanent free Postgres. (Render's own free Postgres expires after 30 days.)                   |
-| Keeping it awake   | GitHub Actions `keepalive.yml`, every 10 minutes | Render's free server sleeps after 15 minutes idle. Pings `/v1/config`, which never queries Neon. |
-| Backups            | GitHub Actions `backup.yml`, daily, to R2        | Neon's free plan keeps only a short history. Dumps are encrypted and go to a private bucket.     |
-| Privacy and delete | GitHub Pages (`site/`)                           | Free, public address Play accepts.                                                               |
-| Crash reports      | Sentry free                                      | Already built (Phase 9).                                                                         |
-| Billing            | RevenueCat free                                  | Already built (Phase 8).                                                                         |
+| Part               | Where                                                       | Why                                                                                                         |
+| ------------------ | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| API server         | Render, free web service, Singapore                         | Runs our Fastify server unchanged. Free, HTTPS address included (`*.onrender.com`).                         |
+| Database           | Neon, free, Singapore (or Mumbai if offered)                | A permanent free Postgres. (Render's own free Postgres expires after 30 days.)                              |
+| Keeping it awake   | GitHub Actions `keepalive.yml`, every 10 minutes            | Render's free server sleeps after 15 minutes idle. Pings `/v1/config`, which never queries Neon.            |
+| Backups            | GitHub Actions `backup.yml`, daily, to a private repository | Neon's free plan keeps only a short history. Dumps are encrypted and kept as release files; no card needed. |
+| Privacy and delete | GitHub Pages (`site/`)                                      | Free, public address Play accepts.                                                                          |
+| Crash reports      | Sentry free                                                 | Already built (Phase 9).                                                                                    |
+| Billing            | RevenueCat free                                             | Already built (Phase 8).                                                                                    |
 
 Files: `render.yaml` (the server), `.github/workflows/keepalive.yml`, `.github/workflows/backup.yml`,
 `apps/api/package.json` (`db:migrate`).
@@ -96,20 +96,24 @@ Each step says what comes back to me. Never paste a password or key into a chat 
 4. **Pinger:** on GitHub, Settings > Secrets and variables > Actions > **Variables** > New: name
    `API_URL`, value the address (no trailing slash). Then Actions > Keep the server awake > Run
    workflow, and check it passes. (After a later change of address, update `API_URL`.)
-5. **Backups** (the backup workflow shows red until all six secrets are set: that is on purpose,
+5. **Backups** (the backup workflow shows red until all four secrets are set: that is on purpose,
    a green run must mean a backup exists):
-   1. Cloudflare account (free) > R2 > create a bucket, private, named e.g. `asset-manager-backups`.
-      R2 needs a payment method on file; the free allowance (10 GB) is far more than needed.
-   2. R2 > Manage API tokens > create a token with **Object Read & Write** for that bucket. Note
-      the Account ID, Access Key ID and Secret.
-   3. On the bucket add a lifecycle rule: delete objects after 30 days.
-   4. Make a long random passphrase (a password manager's generator) and **store a copy outside
-      GitHub**. Without it a backup cannot be opened.
-   5. GitHub > Settings > Secrets and variables > Actions > **Secrets**: `BACKUP_DATABASE_URL`
-      (the Neon direct string), `BACKUP_PASSPHRASE`, `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`,
-      `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`.
-   6. Actions > Back up the database > Run workflow. Check a file appears in the bucket.
-   7. Do the **test restore** below once.
+   1. On GitHub create a **new private repository**, named `asset-manager-backups`, **tick "Add a
+      README file"** (a release needs at least one commit) and keep it **Private**.
+   2. Make a fine-grained token: GitHub > your profile picture > Settings > Developer settings >
+      Personal access tokens > Fine-grained tokens > Generate new token. Name it
+      `asset-manager-backups`; expiry 1 year (put a reminder in your calendar to renew it);
+      Repository access: **Only select repositories** > `asset-manager-backups`; Repository
+      permissions: **Contents: Read and write** (Metadata read is added by itself). Copy the token
+      (shown once) into your password manager.
+   3. Make a long random passphrase in a password manager and **store a copy outside GitHub**.
+      Without it a backup cannot be opened.
+   4. In the `assetManager` repo > Settings > Secrets and variables > Actions > **Secrets**, add
+      four: `BACKUP_DATABASE_URL` (the Neon direct string), `BACKUP_PASSPHRASE`, `BACKUP_REPO`
+      (`zumarzehgeer/asset-manager-backups`, owner and name) and `BACKUP_REPO_TOKEN` (the token).
+   5. Actions > Back up the database > Run workflow. Check a release with a `.dump.gpg` file
+      appears in the backup repository (Releases).
+   6. Do the **test restore** below once.
 6. **Point your development build at it:** on expo.dev, open the project > Environment variables
    and add `EXPO_PUBLIC_API_URL` = the address for the **development** environment **only**. Do
    not add it to `preview` (Gate B testers' APK, sync off, plan F24) or `production` (the Play
@@ -158,7 +162,8 @@ Tools on your Windows PC first, once:
   choose **only** "Command Line Tools", and skip the server and Stack Builder. Then run
   `"/c/Program Files/PostgreSQL/17/bin/pg_restore" --version` in Git Bash, which must say 17.
 
-1. Download the newest file from the bucket (R2 dashboard or `aws s3 cp`).
+1. Download the newest file from the backup repository's **Releases** page (it is encrypted, so
+   it is safe to download).
 2. `gpg --output backup.dump --decrypt asset-manager-<date>.dump.gpg` (asks for the passphrase).
 3. In Neon create a throwaway branch or project; take its direct connection string as `SCRATCH`.
 4. `"/c/Program Files/PostgreSQL/17/bin/pg_restore" --no-owner --no-privileges --dbname "$SCRATCH" backup.dump`
@@ -187,6 +192,6 @@ again when the address answers. Because the address is baked into the app, put t
 
 | Item                       | Cost                                                              |
 | -------------------------- | ----------------------------------------------------------------- |
-| Render, Neon, GitHub, R2   | ₹0 (R2 asks for a card, free under 10 GB)                         |
+| Render, Neon, GitHub       | ₹0 (backups use a free private repository)                        |
 | Domain (needed for launch) | about ₹800–1,200 a year                                           |
 | After about 100 customers  | paid server about US$7 a month; Neon paid from about US$5 a month |
