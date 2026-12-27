@@ -178,8 +178,10 @@ backups and the plan for moving are in `docs/DEPLOYMENT.md`.
 ## Turning sync on
 
 A build only talks to the server when `EXPO_PUBLIC_SYNC` is `on` and `EXPO_PUBLIC_API_URL` is set
-(`features/account/config.ts`). `eas.json` sets the first per profile (off for `preview`); set the
-second as an EAS environment variable once a server is deployed. Without both, no account screen
+(`features/account/config.ts`). The address must end in `/v1`. `eas.json` sets the first per profile
+(off for `preview`); set the second as an EAS environment variable for builds that bundle their own
+JavaScript, or in `apps/mobile/.env.local` for a development build, whose JavaScript comes from
+your PC. Without both, no account screen
 shows and the app behaves as before.
 
 ## Crash reports, and the release checks
