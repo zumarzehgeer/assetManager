@@ -1,5 +1,7 @@
 /** Starts the server, and shuts it down cleanly when the host asks. */
 import { buildApp } from './app';
+import { removeOldCodes } from './auth/codes';
+import { removeOldTokens } from './auth/sessions';
 import { loadConfig } from './config';
 import { openDb } from './db/client';
 import { forLog } from './log';
@@ -30,12 +32,16 @@ for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
   });
 }
 
-// Old deletes are cleared out at startup and daily after.
+// Old deletes, sign-in tokens and emailed codes are cleared out at startup and daily after.
 const purgeFailed = (error: unknown) => {
   app.log.error(forLog(error), 'purge failed');
   monitoring.report(error);
 };
-const purge = () => void purgeTombstones(database.db, purgeFailed).catch(purgeFailed);
+const purge = () => {
+  void purgeTombstones(database.db, purgeFailed).catch(purgeFailed);
+  void removeOldTokens(database.db).catch(purgeFailed);
+  void removeOldCodes(database.db).catch(purgeFailed);
+};
 purge();
 setInterval(purge, 24 * 60 * 60 * 1000).unref();
 

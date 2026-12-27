@@ -53,14 +53,11 @@ export function createRevenueCatStore(apiKey: string): Store {
   };
 
   return {
-    identify: async (userId) => {
+    identify: async (userId, forget = false) => {
       if (userId === null) {
-        // Signing out of an already anonymous customer is an error we don't care about.
-        try {
-          return proState(await Purchases.logOut());
-        } catch {
-          return proState(await Purchases.getCustomerInfo());
-        }
+        // Already anonymous is as good as forgotten; `logOut` would fail.
+        if (forget && !(await Purchases.isAnonymous())) return proState(await Purchases.logOut());
+        return proState(await Purchases.getCustomerInfo());
       }
       return proState((await Purchases.logIn(userId)).customerInfo);
     },
@@ -74,8 +71,13 @@ export function createRevenueCatStore(apiKey: string): Store {
         const { customerInfo } = await Purchases.purchasePackage(pack);
         return { done: true, state: proState(customerInfo) };
       } catch (error) {
-        if ((error as { code?: unknown }).code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) {
-          return { done: false };
+        const { code } = error as { code?: unknown };
+        if (code === PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) {
+          return { done: false, pending: false };
+        }
+        // Not a failure: the store tells `onChange` once the money arrives.
+        if (code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
+          return { done: false, pending: true };
         }
         throw error;
       }

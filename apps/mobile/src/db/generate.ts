@@ -5,6 +5,8 @@
  * added, never changed, and the rule itself is never touched.
  */
 import {
+  addDays,
+  addMonths,
   dueDateIn,
   dueDates,
   isActiveLiability,
@@ -18,7 +20,6 @@ import { uuidv5 } from './ids';
 import {
   assetsQuery,
   liabilitiesQuery,
-  liabilityPaymentsQuery,
   recurringRulesQuery,
   ruleEntriesQuery,
   settingQuery,
@@ -26,6 +27,27 @@ import {
 import { generatedThroughKey, writeSetting } from './settings';
 import type { Db } from './types';
 import { addIfAbsent } from './writes';
+
+interface Asked {
+  id: string;
+  date: DateString;
+  createdAt: string;
+}
+
+/** The IDs of the entries this rule would create for a month, whichever its day. */
+function idsIn(ruleId: string, month: Month): string[] {
+  const end = Number(lastDayOfMonth(month).slice(8));
+  return Array.from({ length: end }, (_, i) => uuidv5(ruleId, dueDateIn(month, i + 1)));
+}
+
+/**
+ * Whether this rule created the entry itself, whatever its date is now. It was due at most two
+ * months before it was created, and a month more each way allows for time zones.
+ */
+function isOwn(ruleId: string, { id, createdAt }: Asked): boolean {
+  const created = createdAt.slice(0, 7) as Month;
+  return [1, 0, -1, -2, -3].some((n) => idsIn(ruleId, addMonths(created, n)).includes(id));
+}
 
 /**
  * One entry a month, so moving the day of a rule never asks about a month again. A created
@@ -36,15 +58,12 @@ import { addIfAbsent } from './writes';
 function askedAbout(
   { id: ruleId, startDate }: { id: string; startDate: DateString },
   month: Month,
-  existing: readonly { id: string; date: DateString }[],
+  existing: readonly Asked[],
 ): boolean {
-  const end = Number(lastDayOfMonth(month).slice(8));
-  const created = new Set(
-    Array.from({ length: end }, (_, i) => uuidv5(ruleId, dueDateIn(month, i + 1))),
-  );
-  const carriedOver = (e: { id: string; date: DateString }) =>
-    e.id[14] !== '5' || e.date < startDate;
-  return existing.some((e) => created.has(e.id) || (carriedOver(e) && monthOf(e.date) === month));
+  const created = new Set(idsIn(ruleId, month));
+  // Resuming moves the start past this rule's own entries, which still count by their ID.
+  const carriedOver = (e: Asked) => e.id[14] !== '5' || (e.date < startDate && !isOwn(ruleId, e));
+  return existing.some((e) => created.has(e.id) || (monthOf(e.date) === month && carriedOver(e)));
 }
 
 export async function generateDueEntries(
@@ -55,10 +74,9 @@ export async function generateDueEntries(
   const rules = await recurringRulesQuery(db);
   const assets = await assetsQuery(db);
   const loans = await liabilitiesQuery(db);
-  const payments = await liabilityPaymentsQuery(db);
 
   for (const rule of rules) {
-    // A paused rule is left where it is; resuming it moves it past the gap.
+    // Left where it is. Resuming moves its start date past the gap, on every phone.
     if (!rule.isActive) continue;
 
     const asset = assets.find((a) => a.id === rule.assetId);
@@ -76,7 +94,7 @@ export async function generateDueEntries(
       if (askedAbout(rule, monthOf(date), existing)) continue;
       // Nothing more is owed on an inactive asset or a finished loan.
       if (asset && !asset.isActive) continue;
-      if (loan && !isActiveLiability(loan, payments, date)) continue;
+      if (loan && !isActiveLiability(loan, date)) continue;
 
       // A row that exists (confirmed, skipped or deleted) is left exactly as it is.
       added =
@@ -92,8 +110,9 @@ export async function generateDueEntries(
           recurringRuleId: rule.id,
           note: rule.note,
           createdAt: now.toISOString(),
-          // Old on purpose, so confirming or skipping on any phone always wins (F9).
-          updatedAt: `${date}T00:00:00.000Z`,
+          // Old on purpose, so confirming or skipping on any phone always wins (F9). The day
+          // before, because midnight UTC on the day itself is still to come in India's morning.
+          updatedAt: `${addDays(date, -1)}T00:00:00.000Z`,
           deletedAt: null,
         })) || added;
     }

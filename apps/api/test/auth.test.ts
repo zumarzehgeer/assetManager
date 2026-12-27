@@ -3,6 +3,8 @@ import { eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildApp } from '../src/app';
+import { removeOldCodes } from '../src/auth/codes';
+import { createRefreshToken, removeOldTokens } from '../src/auth/sessions';
 import { loadConfig } from '../src/config';
 import { first } from '../src/db/client';
 import * as schema from '../src/db/schema';
@@ -283,6 +285,34 @@ describe('changing and resetting a password', () => {
     expect(codeOf(await refresh(there.refreshToken))).toBe('session_expired');
     expect(codeOf(await refresh(here.refreshToken))).toBe('session_expired');
     expect((await logIn(here.user.email, 'battery staple')).statusCode).toBe(200);
+  });
+
+  it('clears out tokens and codes that ran out long ago, and keeps the rest', async () => {
+    const { user, refreshToken } = await signUp();
+    const old = await createRefreshToken(database.db, user.id);
+    const longAgo = new Date(Date.now() - 61 * 24 * 60 * 60 * 1000).toISOString();
+    await database.db
+      .update(schema.refreshTokens)
+      .set({ expiresAt: longAgo })
+      .where(eq(schema.refreshTokens.id, old.id));
+    const mine = () =>
+      database.db.select().from(schema.emailCodes).where(eq(schema.emailCodes.userId, user.id));
+    await removeOldTokens(database.db);
+    await removeOldCodes(database.db);
+    expect(await mine()).toHaveLength(1);
+    const left = await database.db
+      .select()
+      .from(schema.refreshTokens)
+      .where(eq(schema.refreshTokens.userId, user.id));
+    expect(left.map((row) => row.id)).not.toContain(old.id);
+    expect((await refresh(refreshToken)).statusCode).toBe(200);
+
+    await database.db
+      .update(schema.emailCodes)
+      .set({ expiresAt: longAgo })
+      .where(eq(schema.emailCodes.userId, user.id));
+    await removeOldCodes(database.db);
+    expect(await mine()).toHaveLength(0);
   });
 
   it('resets with the emailed code, once', async () => {

@@ -13,6 +13,7 @@ import { lockUser } from '../auth/account';
 import type { Db } from '../db/client';
 import { accountDeleted } from '../errors';
 import { forLog } from '../log';
+import type { ReportError } from '../monitoring';
 import { lockSync, nextVersion, TABLES, toRow } from './records';
 
 /** How far ahead a phone's clock may be before its times are cut back. */
@@ -80,8 +81,27 @@ async function writeRow(
   }
 }
 
-export function pushRows(db: Db, userId: string, rows: Pushed[], log: FastifyBaseLogger) {
-  return db.transaction(async (tx) => {
+/** One report for a whole push, with how many rows of each kind and never what was in them. */
+function reportRefused(results: Result[], reportError: ReportError) {
+  const counts = new Map<string, number>();
+  for (const { table, status } of results) {
+    if (status !== 'invalid' && status !== 'missing_parent') continue;
+    const kind = `${table} ${status}`;
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  }
+  if (counts.size === 0) return;
+  const kinds = [...counts].map(([kind, count]) => `${kind}: ${count}`).join(', ');
+  reportError(new Error(`Sync rows refused (${kinds})`));
+}
+
+export async function pushRows(
+  db: Db,
+  userId: string,
+  rows: Pushed[],
+  log: FastifyBaseLogger,
+  reportError: ReportError = () => undefined,
+) {
+  const results = await db.transaction(async (tx) => {
     // Waits for this to finish before the account can be deleted.
     if (!(await lockUser(tx, userId, 'share'))) throw accountDeleted();
     await lockSync(tx, userId, 'write');
@@ -101,4 +121,6 @@ export function pushRows(db: Db, userId: string, rows: Pushed[], log: FastifyBas
     }
     return results;
   });
+  reportRefused(results, reportError);
+  return results;
 }

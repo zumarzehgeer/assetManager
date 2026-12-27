@@ -39,7 +39,7 @@ const rule = (over: Partial<NewValues<'recurringRules'>> = {}) =>
 const run = (today = '2026-12-14') => generateDueEntries(db, { today, now });
 const rows = () => db.select().from(entries);
 
-it('creates what is due, pending and stamped with the due date', async () => {
+it('creates what is due, pending and stamped as older than anything you do', async () => {
   const id = await rule();
   await run();
 
@@ -52,7 +52,7 @@ it('creates what is due, pending and stamped with the due date', async () => {
     categoryId: CATEGORY,
     recurringRuleId: id,
     note: 'Rent',
-    updatedAt: '2026-12-05T00:00:00.000Z',
+    updatedAt: '2026-12-04T00:00:00.000Z',
     dirty: true,
   });
 });
@@ -89,6 +89,21 @@ it('leaves paused rules alone', async () => {
   await rule({ isActive: false });
   await run();
   expect(await rows()).toHaveLength(0);
+});
+
+it('does not ask about the months a rule was paused, on a phone that only sees it resumed', async () => {
+  const id = await rule({ startDate: '2026-01-01' });
+  await run('2026-09-20');
+  const before = (await rows()).length;
+  // Paused and resumed on another phone; this one hears of both at once.
+  await writes.update('recurringRules', id, { startDate: '2026-12-01', isActive: true });
+  await run();
+  expect(
+    (await rows())
+      .map((e) => e.date)
+      .sort()
+      .slice(before),
+  ).toEqual(['2026-12-05']);
 });
 
 it('creates nothing for an inactive asset or a finished loan, or one not there yet', async () => {
@@ -151,4 +166,17 @@ it('says whether it added anything, so a sync is only planned when it did', asyn
   await rule();
   expect(await run()).toBe(true);
   expect(await run()).toBe(false);
+});
+
+it('asks for the month a rule is resumed in, even with an earlier entry moved into it', async () => {
+  const id = await rule();
+  await run('2026-11-05');
+  await writes.update('entries', uuidv5(id, '2026-11-05'), {
+    date: '2026-12-02',
+    status: 'confirmed',
+  });
+  // Paused, then resumed on 3 December: the start date moves up to that day.
+  await writes.update('recurringRules', id, { startDate: '2026-12-03', isActive: true });
+  await run('2026-12-05');
+  expect((await rows()).map((e) => e.date)).toContain('2026-12-05');
 });

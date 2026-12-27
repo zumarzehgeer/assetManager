@@ -16,6 +16,7 @@ import {
   createSyncScheduler,
   isOlderVersion,
   isTemporary,
+  onReconnect,
 } from '@/lib';
 
 import {
@@ -27,6 +28,7 @@ import {
   type Problem,
 } from './account';
 import { syncSettings } from './config';
+import { deviceName } from './deviceName';
 import { messageFor } from './messages';
 import { secureTokenStore } from './tokenStore';
 
@@ -63,7 +65,11 @@ function SyncingAccount({ children }: { children: ReactNode }) {
   );
 
   const [signedIn, setSignedIn] = useState<boolean>();
+  const [userId, setUserId] = useState<string | null>(null);
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  /** Whether the profile still has to be fetched, for the sync to ask again. */
+  const profileMissing = useRef(true);
   const [syncing, setSyncing] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +93,11 @@ function SyncingAccount({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      setUser(await api.me());
+      const me = await api.me();
+      // Someone may have signed out, or in as another person, meanwhile.
+      if ((await api.userId()) !== me.id) return;
+      profileMissing.current = false;
+      setUser(me);
     } catch (failure) {
       // Offline: the profile can wait. A lapsed sign-in is told by the next sync.
       const found = problemOf(failure);
@@ -101,6 +111,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     api.userId().then(
       (id) => {
         if (!live) return;
+        setUserId(id);
         setSignedIn(id !== null);
         if (id !== null) void refreshUser();
       },
@@ -129,11 +140,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void check();
     });
-    let told = false;
-    const connection = NetInfo.addEventListener((state) => {
-      if (told && state.isConnected) void check();
-      told = true;
-    });
+    const connection = NetInfo.addEventListener(onReconnect(() => void check()));
     return () => {
       live = false;
       appState.remove();
@@ -153,6 +160,8 @@ function SyncingAccount({ children }: { children: ReactNode }) {
           setPulled(true);
           setProblem(null);
           setError(null);
+          // The first try may have been offline, or while the server was waking up.
+          if (profileMissing.current) void refreshUser();
         } else if (scheduler.current === sync && (await api.userId()) === null) {
           // Nothing was synced because the sign-in is gone (an earlier answer cleared it).
           setProblem('sign_in_again');
@@ -186,12 +195,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void sync.now();
     });
-    // Told the state as soon as it listens; the sync above already covers that.
-    let told = false;
-    const connection = NetInfo.addEventListener((state) => {
-      if (told && state.isConnected) void sync.now();
-      told = true;
-    });
+    const connection = NetInfo.addEventListener(onReconnect(() => void sync.now()));
     return () => {
       sync.stop();
       if (scheduler.current === sync) scheduler.current = null;
@@ -206,6 +210,9 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     const enter = async (session: Session, saved = false) => {
       if (!saved) await api.setSession(session);
       switching.current = null;
+      profileMissing.current = false;
+      setUserId(session.user.id);
+      setAccountDeleted(false);
       setUser(session.user);
       setProblem(null);
       setError(null);
@@ -244,12 +251,15 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     };
 
     /** After this phone's data is dealt with: nothing more to sync, nobody signed in. */
-    const leave = async () => {
+    const leave = async (deleted: boolean) => {
       // A token that can't be cleared mustn't keep the screens signed in.
       await api.signOut().catch(() => {});
       scheduler.current?.stop();
       scheduler.current = null;
       setSignedIn(false);
+      setUserId(null);
+      setAccountDeleted(deleted);
+      profileMissing.current = true;
       setUser(null);
       setProblem(null);
       setError(null);
@@ -260,15 +270,20 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     return {
       enabled: true,
       signedIn,
+      userId,
+      accountDeleted,
       user,
       syncing,
       problem,
       error,
-      waitingForFirstSync: signedIn === undefined || (signedIn && !pulled && problem === null),
+      // Nothing syncs until the email is confirmed, so no other phone can have made the entries.
+      waitingForFirstSync:
+        signedIn === undefined ||
+        (signedIn && !pulled && problem === null && user?.emailVerified !== false),
       counts,
       updateRequired,
       async signIn(email, password) {
-        return signInWith(await api.signIn({ email, password }));
+        return signInWith(await api.signIn({ email, password, deviceName: deviceName() }));
       },
       async confirmSwitch() {
         const waiting = switching.current;
@@ -282,13 +297,14 @@ function SyncingAccount({ children }: { children: ReactNode }) {
         switching.current = null;
       },
       async signUp(name, email, password) {
+        const request = { name, email, password, deviceName: deviceName() };
         // Ask about the old data before an account exists, so giving up leaves nothing behind.
         const room = await engine.roomForNewAccount();
         if (room.needsWipe) {
-          switching.current = { signUp: { name, email, password } };
+          switching.current = { signUp: request };
           return room;
         }
-        return signInWith(await api.signUp({ name, email, password }));
+        return signInWith(await api.signUp(request));
       },
       verifyEmail: async (code) => {
         await api.verifyEmail(code);
@@ -303,6 +319,13 @@ function SyncingAccount({ children }: { children: ReactNode }) {
       },
       confirmReset: async (email, code, newPassword) => {
         await api.confirmReset({ email, code, newPassword });
+      },
+      changePassword: async (currentPassword, newPassword) => {
+        await api.changePassword({ currentPassword, newPassword, deviceName: deviceName() });
+        // A sync that was under way lost its sign-in with the old password; start afresh.
+        setProblem(null);
+        setError(null);
+        void scheduler.current?.now();
       },
       async syncNow() {
         await scheduler.current?.now();
@@ -319,9 +342,9 @@ function SyncingAccount({ children }: { children: ReactNode }) {
         setCounts(now);
         return now.unsynced;
       },
-      async signOut({ keep, accountGone }) {
+      async signOut({ keep, accountGone = false }) {
         await engine.signOut({ keep, accountGone });
-        await leave();
+        await leave(accountGone);
       },
       async deleteAccount(password) {
         deleting.current = true;
@@ -343,7 +366,7 @@ function SyncingAccount({ children }: { children: ReactNode }) {
           }
           // Signed out whatever happens: the account no longer exists, and a retry could only
           // be told so.
-          await leave();
+          await leave(true);
         } finally {
           deleting.current = false;
         }
@@ -354,6 +377,8 @@ function SyncingAccount({ children }: { children: ReactNode }) {
     api,
     engine,
     signedIn,
+    userId,
+    accountDeleted,
     user,
     syncing,
     problem,

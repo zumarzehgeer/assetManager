@@ -61,6 +61,34 @@ function quietServer(over: Partial<SyncApi> = {}) {
   return { api, asked };
 }
 
+it('writes a long download a hundred rows at a time, all of it and in order', async () => {
+  const { db, raw } = await openTestDb();
+  const id = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
+  const updatedAt = '2026-01-01T00:00:00.000Z';
+  const rows = Array.from({ length: 250 }, (_, i) => ({
+    table: 'categories' as const,
+    row: { ...rent, id: id(i), name: `Category ${i}`, updatedAt },
+  }));
+  // A row that comes twice ends as its later copy.
+  rows.push({ table: 'categories', row: { ...rent, id: id(249), name: 'Later', updatedAt } });
+  const { api } = quietServer({ pull: async () => ({ rows, cursor: 9, hasMore: false }) });
+  const engine = createSyncEngine(db, api);
+  await engine.attach('someone');
+  let statements = 0;
+  const prepare = raw.prepare.bind(raw);
+  raw.prepare = (query) => {
+    if (query.startsWith('insert into "categories"')) statements += 1;
+    return prepare(query);
+  };
+  await engine.sync();
+
+  expect(statements).toBe(3);
+  const [found] = prepare(
+    `select count(*) as n, sum(dirty) as unsent, max(name = 'Later') as later from categories where user_id = 'someone' and id like '%-9000-%'`,
+  ).all();
+  expect(found).toEqual({ n: 250, unsent: 0, later: 1 });
+});
+
 it('asks again for a row it cannot read, until an updated app can', async () => {
   const { db } = await openTestDb();
   const { api, asked } = quietServer({
@@ -172,4 +200,21 @@ it('asks about the phone’s data before a new account exists, and changes nothi
   expect(await engine.roomForNewAccount()).toMatchObject({ needsWipe: true });
   // Still theirs: asking removed nothing.
   expect(await readSetting(db, 'sync_account')).toBe('someone');
+});
+
+it('removes data row by row, or open screens would not hear of it', async () => {
+  const { db, raw } = await openTestDb();
+  await seedCategories(db);
+  const engine = createSyncEngine(db, quietServer().api);
+  await engine.attach('someone');
+  const deletes: string[] = [];
+  const prepare = raw.prepare.bind(raw);
+  raw.prepare = (query) => {
+    if (query.startsWith('delete from')) deletes.push(query);
+    return prepare(query);
+  };
+  await engine.signOut({ keep: false });
+  // SQLite sends no change notice for a delete without a condition.
+  expect(deletes.length).toBeGreaterThanOrEqual(6);
+  expect(deletes.filter((query) => !query.includes(' where '))).toEqual([]);
 });

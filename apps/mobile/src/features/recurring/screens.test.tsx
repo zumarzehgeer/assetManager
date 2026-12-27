@@ -272,7 +272,10 @@ describe('recurring', () => {
     await show(<RecurringFormScreen id="r1" onDone={jest.fn()} />);
     await press('Resume');
     expect(mockSetSetting).toHaveBeenCalledWith('generated_through:r1', addDays(today, -1));
-    expect(mockWrites.update).toHaveBeenCalledWith('recurringRules', 'r1', { isActive: true });
+    expect(mockWrites.update).toHaveBeenCalledWith('recurringRules', 'r1', {
+      isActive: true,
+      startDate: today,
+    });
   });
 
   it('deletes a rule, with Undo', async () => {
@@ -283,4 +286,12 @@ describe('recurring', () => {
     await press('Undo');
     expect(mockWrites.restore).toHaveBeenCalledWith('recurringRules', 'r1');
   });
+});
+
+it('says so when what you were changing has gone', async () => {
+  const onDone = jest.fn();
+  await show(<RecurringFormScreen id="gone" onDone={onDone} />);
+  expect(screen.getByText('This repeating entry was deleted')).toBeOnTheScreen();
+  await press('Go back');
+  expect(onDone).toHaveBeenCalled();
 });

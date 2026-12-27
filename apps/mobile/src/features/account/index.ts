@@ -3,6 +3,7 @@ export * from './account';
 export * from './AccountPrompts';
 export * from './AccountProvider';
 export * from './AccountSection';
+export * from './ChangePasswordScreen';
 export * from './DeleteAccountScreen';
 export * from './ResetPasswordScreen';
 export * from './SignInScreen';

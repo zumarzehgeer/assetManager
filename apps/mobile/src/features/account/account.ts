@@ -20,6 +20,10 @@ export interface Account {
   enabled: boolean;
   /** `undefined` while the saved sign-in is being read. */
   signedIn: boolean | undefined;
+  /** Whose account it is, kept on the phone, so it is known offline too. Null when signed out. */
+  userId: string | null;
+  /** Signed out because the account was deleted, here or on another phone. */
+  accountDeleted: boolean;
   /** Known once the server has answered. */
   user: User | null;
   syncing: boolean;
@@ -40,6 +44,8 @@ export interface Account {
   resendCode: () => Promise<void>;
   requestReset: (email: string) => Promise<void>;
   confirmReset: (email: string, code: string, newPassword: string) => Promise<void>;
+  /** Signs the account's other devices out. */
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
   syncNow: () => Promise<void>;
   /** Deletes the account on the server, then everything of it on this phone. */
   deleteAccount: (password: string) => Promise<void>;
@@ -62,6 +68,8 @@ export const NONE: SyncCounts = { stuck: 0, unsynced: 0 };
 export const OFF: Account = {
   enabled: false,
   signedIn: false,
+  userId: null,
+  accountDeleted: false,
   user: null,
   syncing: false,
   problem: null,
@@ -77,6 +85,7 @@ export const OFF: Account = {
   resendCode: refused,
   requestReset: refused,
   confirmReset: refused,
+  changePassword: refused,
   syncNow: refused,
   deleteAccount: refused,
   prepareSignOut: refused,

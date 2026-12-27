@@ -71,7 +71,11 @@ describe('the store', () => {
     mocked.purchasePackage.mockRejectedValueOnce({
       code: PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR,
     });
-    expect(await store.buy('m')).toEqual({ done: false });
+    expect(await store.buy('m')).toEqual({ done: false, pending: false });
+    mocked.purchasePackage.mockRejectedValueOnce({
+      code: PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR,
+    });
+    expect(await store.buy('m')).toEqual({ done: false, pending: true });
     mocked.purchasePackage.mockRejectedValueOnce({ code: '2' });
     await expect(store.buy('m')).rejects.toEqual({ code: '2' });
   });
@@ -81,13 +85,24 @@ describe('the store', () => {
     await expect(make().buy('gone')).rejects.toThrow('no longer on sale');
   });
 
-  it('signs in as the account, and out to nobody', async () => {
+  it('signs in as the account, and keeps its purchases when signed out', async () => {
     mocked.logIn.mockResolvedValue({ customerInfo: info(entitlement) } as never);
     expect((await make().identify('u1')).active).toBe(true);
     expect(mocked.logIn).toHaveBeenCalledWith('u1');
-    mocked.logOut.mockRejectedValueOnce(new Error('already anonymous'));
+    mocked.getCustomerInfo.mockResolvedValue(info(entitlement));
+    expect((await make().identify(null)).active).toBe(true);
+    expect(mocked.logOut).not.toHaveBeenCalled();
+  });
+
+  it('lets go of a deleted account', async () => {
+    mocked.logOut.mockResolvedValue(info(undefined));
+    expect((await make().identify(null, true)).active).toBe(false);
+    expect(mocked.logOut).toHaveBeenCalledTimes(1);
+    // Nothing to let go of: logging out an anonymous customer is an error.
+    mocked.isAnonymous.mockResolvedValueOnce(true);
     mocked.getCustomerInfo.mockResolvedValue(info(undefined));
-    expect((await make().identify(null)).active).toBe(false);
+    await make().identify(null, true);
+    expect(mocked.logOut).toHaveBeenCalledTimes(1);
   });
 
   it('stops listening when told to', () => {

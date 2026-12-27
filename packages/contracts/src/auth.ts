@@ -45,4 +45,5 @@ export type Session = z.infer<typeof sessionSchema>;
 /** What a form sends, before the schema tidies it. */
 export type SignupRequest = z.input<typeof signupRequestSchema>;
 export type LoginRequest = z.input<typeof loginRequestSchema>;
+export type ChangePasswordRequest = z.input<typeof changePasswordRequestSchema>;
 export type PasswordResetConfirm = z.input<typeof passwordResetConfirmSchema>;

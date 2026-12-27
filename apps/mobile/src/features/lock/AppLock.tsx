@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AppState, BackHandler, Modal } from 'react-native';
 
 import { LockScreen } from './LockScreen';
-import { deletePin, readPin, savePin } from './pin';
+import { clearTries, deletePin, readPin, savePin } from './pin';
 
 export const LOCK_AFTER_MS = 60_000;
 
@@ -92,12 +92,14 @@ export function AppLock({ children }: { children: ReactNode }) {
   if (pin === undefined) return null;
 
   const unlock = () => {
+    // However it was opened, it was you.
+    void clearTries();
     setLocked(false);
     setOpened(true);
   };
   const screen = (
     <LockScreen
-      pin={pin ?? ''}
+      matches={controls.matches}
       onUnlock={unlock}
       onReset={async () => {
         await controls.disable();

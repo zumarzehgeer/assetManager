@@ -21,6 +21,7 @@ import {
   Text,
   useToast,
   Loading,
+  useAction,
 } from '@/ui';
 
 import { summarise, termsText } from './model';
@@ -39,6 +40,7 @@ export function LiabilitiesScreen({ onAdd, onEdit }: LiabilitiesScreenProps) {
   const loans = useLiabilities();
   const entries = useLiabilityPayments();
   const [open, setOpen] = useState<Open | null>(null);
+  const run = useAction();
 
   const summaries = useMemo(
     () => loans && entries && summarise(loans, entries, today),
@@ -58,6 +60,17 @@ export function LiabilitiesScreen({ onAdd, onEdit }: LiabilitiesScreenProps) {
   const chosen = open && summaries.find((s) => s.loan.id === open.id);
   const close = () => setOpen(null);
 
+  const paidOff = ({ id, balancePaise, balanceAsOf }: (typeof loans)[number]) =>
+    void run(async () => {
+      await getWrites().update('liabilities', id, { balancePaise: 0, balanceAsOf: today });
+      toast.show({
+        message: 'Marked as paid off',
+        actionLabel: 'Undo',
+        onAction: () =>
+          void run(() => getWrites().update('liabilities', id, { balancePaise, balanceAsOf })),
+      });
+    });
+
   return (
     <Screen contentContainerStyle={{ gap: spacing.lg }}>
       {summaries.length === 0 ? (
@@ -72,10 +85,10 @@ export function LiabilitiesScreen({ onAdd, onEdit }: LiabilitiesScreenProps) {
         <>
           <View accessible style={{ gap: spacing.xs }}>
             <Text color="textMuted">Loan payments each month</Text>
-            <Money paise={monthlyLiabilityOutgo(loans, entries, today)} variant="display" />
+            <Money paise={monthlyLiabilityOutgo(loans, today)} variant="display" />
           </View>
 
-          {active.map(({ loan, balancePaise }) => (
+          {active.map(({ loan, balancePaise, mayBePaidOff }) => (
             <Card key={loan.id} flush>
               <ListRow
                 title={loan.name}
@@ -84,6 +97,20 @@ export function LiabilitiesScreen({ onAdd, onEdit }: LiabilitiesScreenProps) {
                 onPress={() => onEdit(loan.id)}
                 chevron
               />
+              {mayBePaidOff ? (
+                <View style={{ gap: spacing.sm, padding: spacing.lg, paddingTop: 0 }}>
+                  <Text color="textMuted">
+                    Your payments add up to the balance you entered, but part of them was interest.
+                    Is it paid off? If not, correct the balance from your loan statement.
+                  </Text>
+                  <Button
+                    label="Mark as paid off"
+                    accessibilityHint={loan.name}
+                    variant="secondary"
+                    onPress={() => paidOff(loan)}
+                  />
+                </View>
+              ) : null}
               <View
                 style={{
                   flexDirection: 'row',

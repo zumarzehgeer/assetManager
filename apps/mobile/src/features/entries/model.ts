@@ -208,6 +208,19 @@ export function savedText(
   return `${what} ${done}. The balance from ${inSentence} already includes it`;
 }
 
+/**
+ * The day of a balance typed in since `date`, for the loan or for cash, which already counts
+ * an entry being confirmed only now. For `savedText`.
+ */
+export function coveredBy(
+  date: DateString,
+  loanBalanceAsOf: DateString | undefined,
+  cashAsOf: DateString | undefined,
+): DateString | undefined {
+  if (loanBalanceAsOf && date <= loanBalanceAsOf) return loanBalanceAsOf;
+  return cashAsOf && date < cashAsOf ? cashAsOf : undefined;
+}
+
 /** What the list says about an entry that isn't counted yet, or ever. */
 export const STATUS_LABELS: Record<EntryStatus, string | null> = {
   confirmed: null,

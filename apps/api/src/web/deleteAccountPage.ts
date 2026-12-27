@@ -70,7 +70,9 @@ export const DELETE_PAGE_SCRIPT = `(function () {
   function send(method, path, body, token) {
     var headers = { 'content-type': 'application/json' };
     if (token) headers.authorization = 'Bearer ' + token;
-    return fetch('/v1' + path, { method: method, headers: headers, body: JSON.stringify(body) });
+    return fetch('/v1' + path, { method: method, headers: headers, body: JSON.stringify(body) })
+      // The browser's own words for this, such as "Failed to fetch", help nobody.
+      .catch(function () { throw new Error('Check your connection and try again.'); });
   }
 
   function whyNot(response, signingIn) {
@@ -102,7 +104,7 @@ export const DELETE_PAGE_SCRIPT = `(function () {
       })
       .catch(function (failure) {
         go.disabled = false;
-        say(failure instanceof Error && failure.message ? failure.message : 'Check your connection and try again.', true);
+        say(failure.message, true);
       });
   });
 })();

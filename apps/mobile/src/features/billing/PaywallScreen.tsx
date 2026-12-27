@@ -36,6 +36,8 @@ export function PaywallScreen({ onClose }: { onClose: () => void }) {
   const toast = useToast();
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [failure, setFailure] = useState<keyof typeof FAILURES | null>(null);
+  /** Paid, but the money hasn't arrived yet. */
+  const [pending, setPending] = useState(false);
   /** What is under way: a plan's ID, or `restore`. */
   const [busy, setBusy] = useState<string | null>(null);
   const { available, subscribed, ready, state, plans: fetchPlans } = billing;
@@ -59,6 +61,7 @@ export function PaywallScreen({ onClose }: { onClose: () => void }) {
   const attempt = async (id: string, kind: 'buy' | 'restore', work: () => Promise<void>) => {
     setBusy(id);
     setFailure(null);
+    setPending(false);
     try {
       await work();
     } catch {
@@ -72,6 +75,7 @@ export function PaywallScreen({ onClose }: { onClose: () => void }) {
     attempt(plan.id, 'buy', async () => {
       const result = await billing.buy(plan.id);
       if (result.done) toast.show({ message: 'Welcome to Pro' });
+      else setPending(result.pending);
     });
 
   const restore = () =>
@@ -140,6 +144,13 @@ export function PaywallScreen({ onClose }: { onClose: () => void }) {
           ) : null}
         </View>
       )}
+
+      {pending && !subscribed ? (
+        <Text accessibilityRole="alert" accessibilityLiveRegion="polite">
+          Your payment is still going through. Pro opens by itself once it does, so there is no need
+          to pay again.
+        </Text>
+      ) : null}
 
       {failure ? (
         <View style={{ gap: spacing.sm }}>

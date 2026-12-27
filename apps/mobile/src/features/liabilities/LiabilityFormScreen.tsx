@@ -10,6 +10,7 @@ import {
   AmountField,
   Button,
   ConfirmDialog,
+  DeletedScreen,
   keypadText,
   MonthField,
   SAVE_FAILED,
@@ -42,7 +43,10 @@ export function LiabilityFormScreen({ id, onDone }: LiabilityFormScreenProps) {
       </Screen>
     );
   }
-  return <LoanForm existing={loans.find((l) => l.id === id)} onDone={onDone} />;
+  const existing = loans.find((l) => l.id === id);
+  // Never an empty "add" form in place of one that has gone (deleted a moment ago, or by sync).
+  if (id && !existing) return <DeletedScreen what="loan" onBack={onDone} />;
+  return <LoanForm existing={existing} onDone={onDone} />;
 }
 
 function LoanForm({ existing, onDone }: { existing?: ExistingLoan; onDone: () => void }) {

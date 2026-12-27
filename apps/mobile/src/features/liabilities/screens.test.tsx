@@ -19,7 +19,7 @@ const mockWrites = {
   remove: jest.fn(async () => {}),
 };
 let mockLoans: object[] = [];
-const mockPayments: object[] = [];
+let mockPayments: object[] = [];
 
 jest.mock('@/db', () => ({
   getWrites: () => mockWrites,
@@ -51,6 +51,7 @@ const fill = (label: string, text: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockLoans = [];
+  mockPayments = [];
 });
 
 describe('Liabilities', () => {
@@ -103,6 +104,32 @@ describe('Liabilities', () => {
     });
   });
 
+  it('asks whether a loan is paid off instead of dropping it', async () => {
+    mockLoans = [loan({ balancePaise: 450_000 })];
+    mockPayments = [
+      {
+        liabilityId: 'bike',
+        amountPaise: 450_000,
+        date: today,
+        status: 'confirmed',
+        deletedAt: null,
+      },
+    ];
+    await show(list());
+    // Still counted each month until you say so.
+    expect(screen.getByLabelText('4500 rupees')).toBeOnTheScreen();
+    await press('Mark as paid off');
+    expect(mockWrites.update).toHaveBeenLastCalledWith('liabilities', 'bike', {
+      balancePaise: 0,
+      balanceAsOf: today,
+    });
+    await press('Undo');
+    expect(mockWrites.update).toHaveBeenLastCalledWith('liabilities', 'bike', {
+      balancePaise: 450_000,
+      balanceAsOf: lastMonth,
+    });
+  });
+
   it('corrects the balance as of today', async () => {
     mockLoans = [loan()];
     await show(list());
@@ -139,4 +166,12 @@ describe('Adding a loan', () => {
       isActive: true,
     });
   });
+});
+
+it('says so when what you were changing has gone', async () => {
+  const onDone = jest.fn();
+  await show(<LiabilityFormScreen id="gone" onDone={onDone} />);
+  expect(screen.getByText('This loan was deleted')).toBeOnTheScreen();
+  await press('Go back');
+  expect(onDone).toHaveBeenCalled();
 });

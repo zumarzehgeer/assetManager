@@ -15,13 +15,16 @@ jest.mock(
 );
 
 let mockStored: string | null = null;
+let mockTries: string | null = null;
 jest.mock('expo-secure-store', () => ({
-  getItemAsync: jest.fn(async () => mockStored),
-  setItemAsync: jest.fn(async (_key: string, value: string) => {
-    mockStored = value;
+  getItemAsync: jest.fn(async (key: string) => (key === 'app_lock_pin' ? mockStored : mockTries)),
+  setItemAsync: jest.fn(async (key: string, value: string) => {
+    if (key === 'app_lock_pin') mockStored = value;
+    else mockTries = value;
   }),
-  deleteItemAsync: jest.fn(async () => {
-    mockStored = null;
+  deleteItemAsync: jest.fn(async (key: string) => {
+    if (key === 'app_lock_pin') mockStored = null;
+    else mockTries = null;
   }),
 }));
 jest.mock('expo-screen-capture', () => ({
@@ -36,11 +39,16 @@ jest.mock('expo-local-authentication', () => ({
 jest.mock('./shareExport', () => ({ shareExport: jest.fn(async () => {}) }));
 
 let mockLastExport: string | null = null;
+let mockTiedTo: string | null = null;
+let mockLastSynced: string | null = null;
 const mockSetSetting = jest.fn(async () => {});
 jest.mock('@/db', () => ({
   LAST_EXPORT: 'last_export',
+  LAST_SYNCED: 'last_synced',
+  SYNC_ACCOUNT: 'sync_account',
   THEME: 'theme',
-  useSetting: () => mockLastExport,
+  useSetting: (key: string) =>
+    key === 'sync_account' ? mockTiedTo : key === 'last_synced' ? mockLastSynced : mockLastExport,
   setSetting: (...args: unknown[]) => mockSetSetting(...(args as [])),
 }));
 
@@ -52,7 +60,10 @@ const fill = (label: string, text: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockStored = null;
+  mockTries = null;
   mockLastExport = null;
+  mockTiedTo = null;
+  mockLastSynced = null;
 });
 
 async function show(pin: string | null = null) {
@@ -78,13 +89,15 @@ it('asks for the PIN before turning the lock off', async () => {
   expect(mockStored).toBeNull();
 });
 
-it('takes a fingerprint instead of the PIN', async () => {
+it('takes a fingerprint instead of the PIN, and forgets the wrong ones', async () => {
   await show('2580');
+  mockTries = JSON.stringify({ wrong: 3, until: 0 });
   jest.mocked(LocalAuthentication.hasHardwareAsync).mockResolvedValueOnce(true);
   jest.mocked(LocalAuthentication.isEnrolledAsync).mockResolvedValueOnce(true);
   jest.mocked(LocalAuthentication.authenticateAsync).mockResolvedValueOnce({ success: true });
   await turnOff();
   expect(mockStored).toBeNull();
+  expect(mockTries).toBeNull();
 });
 
 it('lets the phone’s own lock stand in for a forgotten PIN', async () => {
@@ -110,6 +123,21 @@ it('changes the PIN once you have given the old one', async () => {
 it('offers no PIN change without a lock', async () => {
   await show();
   expect(screen.queryByLabelText('Change PIN')).toBeNull();
+});
+
+it('says where your data is', async () => {
+  await show();
+  expect(screen.getByText(/^Everything stays on this phone\./)).toBeOnTheScreen();
+  // Signed up, but nothing is sent until the email is confirmed.
+  mockTiedTo = 'me';
+  await screen.unmount();
+  await show();
+  expect(screen.getByText(/^Everything stays on this phone\./)).toBeOnTheScreen();
+  mockLastSynced = '2026-12-01T00:00:00.000Z';
+  await screen.unmount();
+  await show();
+  expect(screen.getByText(/with a copy in your account on our server/)).toBeOnTheScreen();
+  expect(screen.queryByText(/Everything stays/)).toBeNull();
 });
 
 it('remembers the day you exported', async () => {

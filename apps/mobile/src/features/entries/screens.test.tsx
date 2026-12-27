@@ -23,6 +23,7 @@ const mockWrites = {
 };
 let mockEntries: object[] = [];
 let mockLoans: object[] = [];
+let mockSnapshots: object[] = [];
 
 jest.mock('@/db', () => {
   const category = (id: string, name: string) => ({
@@ -40,6 +41,7 @@ jest.mock('@/db', () => {
     useCategories: () => categories,
     useAssets: () => none,
     useRecurringRules: () => none,
+    useCashSnapshots: () => mockSnapshots,
     useLiabilities: () => mockLoans,
     useLiabilityPayments: () =>
       mockEntries.filter((e) => (e as { liabilityId: string }).liabilityId),
@@ -461,6 +463,17 @@ describe('Repeating entries', () => {
     );
   });
 
+  it('says when your cash balance already includes what you confirm', async () => {
+    mockEntries = [entry({ status: 'pending', date: addDays(today, -4) })];
+    mockSnapshots = [{ date: today }];
+    await show(edit());
+    await press('Save and confirm');
+    mockSnapshots = [];
+    expect(
+      screen.getByText('Entry confirmed. The balance from today already includes it'),
+    ).toBeOnTheScreen();
+  });
+
   it('does not count a skipped entry just because you edit it', async () => {
     mockEntries = [entry({ status: 'skipped' })];
     await show(edit());
@@ -499,6 +512,19 @@ describe('Repeating entries', () => {
       expect.objectContaining({ amountPaise: 45_050, categoryId: 'food', note: 'Milk' }),
     );
     expect(mockWrites.update).toHaveBeenCalledWith('entries', 'e1', {
+      recurringRuleId: 'new-id',
+    });
+  });
+
+  it('makes only one rule when linking the entry fails and you try again', async () => {
+    mockEntries = [entry({ recurringRuleId: null })];
+    mockWrites.create.mockClear();
+    mockWrites.update.mockRejectedValueOnce(new Error('disk full'));
+    await show(edit());
+    await press('Repeat monthly');
+    await press('Repeat monthly');
+    expect(mockWrites.create).toHaveBeenCalledTimes(1);
+    expect(mockWrites.update).toHaveBeenLastCalledWith('entries', 'e1', {
       recurringRuleId: 'new-id',
     });
   });

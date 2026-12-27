@@ -64,6 +64,7 @@ db/                       the phone's database (SQLite through Drizzle)
   queries.ts, hooks.ts    reads, and live data for screens
   seed.ts                 the starting categories, with fixed IDs
   generate.ts             creates due repeating entries: pending, added once, never changed
+  useLiveRows.ts          reads again when a table changes, at most every 100 ms in a flood of changes
   sync.ts                 push, pull, attaching an account and signing out
   tables.ts               the synced tables by name, shared by writes.ts and sync.ts
   exportRows.ts           every row, for the CSV export
@@ -229,8 +230,9 @@ shows and the app behaves as before.
 
 - The privacy policy is a static page in `site/` (see `site/README.md`); it has blanks to fill in
   before it is published. Settings links to it, and to a support email, only when the build sets
-  `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL` (read in `features/settings/links.ts`, the
-  one other place besides `account/config.ts` that reads build variables). What the app, the web
+  `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_SUPPORT_EMAIL` (read in `features/settings/links.ts`;
+  the other places that read build variables are `account/config.ts`, `billing/config.ts` and
+  `shell/monitoring.ts`). What the app, the web
   page and the policy say about deleting is shared from `packages/contracts/src/deletion.ts`; a test
   checks the policy agrees.
 - Deleting an account in the app (`features/account/DeleteAccountScreen.tsx`) calls

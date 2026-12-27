@@ -51,6 +51,7 @@ export * from './overlays/Sheet';
 export * from './overlays/Toast';
 
 // Feedback: empty and error states.
+export * from './feedback/DeletedScreen';
 export * from './feedback/EmptyState';
 export * from './feedback/ErrorScreen';
 export * from './feedback/Loading';

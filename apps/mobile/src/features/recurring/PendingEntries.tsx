@@ -4,7 +4,7 @@ import { Bell } from 'lucide-react-native';
 import { View } from 'react-native';
 
 import { getWrites, useCashSnapshots, usePendingEntries } from '@/db';
-import { describeEntry, kindLabel, moneyKind, savedText, useLookup } from '@/features/entries';
+import { coveredBy, describeEntry, kindLabel, savedText, useLookup } from '@/features/entries';
 import { useToday } from '@/lib';
 import { useTheme } from '@/theme';
 import { Button, Card, Highlight, ListRow, Money, useAction, useToast } from '@/ui';
@@ -32,18 +32,17 @@ export function PendingEntries({ onOpen }: PendingEntriesProps) {
       const { title } = describeEntry(entry, lookup);
       await getWrites().update('entries', id, { status });
       const loan = lookup.liabilities.find((l) => l.id === liabilityId);
-      // A balance typed in since it fell due, for the loan or for cash, already counts it.
-      const coveredBy =
-        loan?.balanceAsOf && date <= loan.balanceAsOf
-          ? loan.balanceAsOf
-          : snapshot && date < snapshot.date
-            ? snapshot.date
-            : undefined;
       toast.show({
         message:
           status === 'skipped'
             ? `${title} skipped`
-            : savedText(title, coveredBy, date, today, 'confirmed'),
+            : savedText(
+                title,
+                coveredBy(date, loan?.balanceAsOf, snapshot?.date),
+                date,
+                today,
+                'confirmed',
+              ),
         actionLabel: 'Undo',
         onAction: () => void run(() => getWrites().update('entries', id, { status: 'pending' })),
       });
@@ -72,7 +71,8 @@ export function PendingEntries({ onOpen }: PendingEntriesProps) {
                 icon={icon}
                 title={title}
                 subtitle={`${kindLabel(entry.kind)}, due ${formatDay(entry.date, today)}`}
-                trailing={<Money paise={entry.amountPaise} kind={moneyKind(entry.kind)} />}
+                // Not money in or out until confirmed, so no sign or colour.
+                trailing={<Money paise={entry.amountPaise} />}
                 onPress={() => onOpen(entry.id)}
               />
               <View

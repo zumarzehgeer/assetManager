@@ -33,6 +33,7 @@ import { useTheme } from '@/theme';
 import {
   AmountKeypad,
   Button,
+  DeletedScreen,
   keypadText,
   Loading,
   SAVE_FAILED,
@@ -64,9 +65,8 @@ export function RecurringFormScreen({ id, onDone }: RecurringFormScreenProps) {
       </Screen>
     );
   }
-  // A rule that has gone (deleted a moment ago) leaves an empty screen while it closes.
   const rule = rules.find((r) => r.id === id);
-  if (id && !rule) return <Screen>{null}</Screen>;
+  if (id && !rule) return <DeletedScreen what="repeating entry" onBack={onDone} />;
   return <RuleForm key={id} rule={rule} lookup={lookup} onDone={onDone} />;
 }
 
@@ -150,9 +150,15 @@ function RuleForm({
   const setActive = (isActive: boolean) =>
     void leave(async () => {
       if (!rule) return;
-      // Move past the gap first, so resuming doesn't ask about the months it was paused.
-      if (isActive) await setSetting(generatedThroughKey(rule.id), addDays(today, -1));
-      await getWrites().update('recurringRules', rule.id, { isActive });
+      if (isActive) {
+        // Move past the gap first, so resuming doesn't ask about the months it was paused. The
+        // start date is synced, which tells your other phones the same.
+        await setSetting(generatedThroughKey(rule.id), addDays(today, -1));
+        const startDate = rule.startDate > today ? rule.startDate : today;
+        await getWrites().update('recurringRules', rule.id, { isActive, startDate });
+      } else {
+        await getWrites().update('recurringRules', rule.id, { isActive });
+      }
       onDone();
       toast.show({ message: isActive ? 'Resumed' : 'Paused' });
     });

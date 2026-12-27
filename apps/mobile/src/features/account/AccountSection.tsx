@@ -93,6 +93,12 @@ export function AccountSection() {
                   fullWidth
                 />
                 <Button
+                  label="Change password"
+                  variant="ghost"
+                  onPress={() => router.push('/change-password')}
+                  fullWidth
+                />
+                <Button
                   label="Sign out"
                   variant="ghost"
                   onPress={startSignOut}

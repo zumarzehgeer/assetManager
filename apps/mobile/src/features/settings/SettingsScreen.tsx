@@ -5,7 +5,7 @@ import { Download } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 
-import { LAST_EXPORT, setSetting, THEME, useSetting } from '@/db';
+import { LAST_EXPORT, LAST_SYNCED, setSetting, SYNC_ACCOUNT, THEME, useSetting } from '@/db';
 import { AccountSection } from '@/features/account';
 import { useBilling } from '@/features/billing';
 import { ConfirmIdentity, PinSetup, useAppLock } from '@/features/lock';
@@ -46,6 +46,11 @@ export function SettingsScreen({ onOpenPro }: SettingsScreenProps) {
   const run = useAction();
   const toast = useToast();
   const lastExport = useSetting(LAST_EXPORT);
+  // Set from the first sign-in until the data here is let go, so also after signing out.
+  const tiedTo = useSetting(SYNC_ACCOUNT);
+  // Nothing is sent before the email is confirmed, so being tied to an account isn't enough.
+  const lastSynced = useSetting(LAST_SYNCED);
+  const onServer = typeof tiedTo === 'string' && typeof lastSynced === 'string';
   const [choosingPin, setChoosingPin] = useState(false);
   /** What you are being asked to prove who you are for. */
   const [asking, setAsking] = useState<'off' | 'change' | null>(null);
@@ -146,8 +151,11 @@ export function SettingsScreen({ onOpenPro }: SettingsScreenProps) {
       <SectionHeader title="Your data" />
       <Card style={{ gap: spacing.md }}>
         <Text>
-          Everything stays on this phone. Android's own backup may keep a copy in your Google
-          account, but export now and then as well.
+          {onServer
+            ? 'Your data is on this phone, with a copy in your account on our server.'
+            : 'Everything stays on this phone.'}{' '}
+          Android's own backup may keep a copy in your Google account, but export now and then as
+          well.
         </Text>
         <Text variant="caption" color="textMuted">
           One zip of spreadsheet files (CSV). Anyone you send it to can read it.

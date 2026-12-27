@@ -19,12 +19,12 @@ describe('the saved answer', () => {
   it('comes back for the same account', () => {
     expect(parseCache(serializeCache('u1', active), 'u1')).toEqual(active);
   });
-  it('is not used for another account, or for nobody', () => {
+  it('is not used for another account', () => {
     expect(parseCache(serializeCache('u1', active), 'u2')).toBeNull();
-    expect(parseCache(serializeCache('u1', active), null)).toBeNull();
     expect(parseCache(serializeCache(null, active), 'u1')).toBeNull();
   });
-  it('is taken before it is known who is signed in', () => {
+  it('is taken when signed out, or before it is known who is signed in', () => {
+    expect(parseCache(serializeCache('u1', active), null)).toEqual(active);
     expect(parseCache(serializeCache('u1', active), undefined)).toEqual(active);
   });
   it.each([undefined, null, '', 'nonsense', '[]', '{"who":null}', '{"who":null,"active":1}'])(

@@ -10,6 +10,7 @@ import { NONE, PhoneNotWipedError, type Account } from './account';
 import { AccountPrompts } from './AccountPrompts';
 import { AccountProvider } from './AccountProvider';
 import { AccountSection } from './AccountSection';
+import { ChangePasswordScreen } from './ChangePasswordScreen';
 import { DeleteAccountScreen } from './DeleteAccountScreen';
 import { ResetPasswordScreen } from './ResetPasswordScreen';
 import { SignInScreen } from './SignInScreen';
@@ -41,6 +42,8 @@ function fake(over: Partial<Account> = {}): Account {
   return {
     enabled: true,
     signedIn: false,
+    userId: null,
+    accountDeleted: false,
     user: null,
     syncing: false,
     problem: null,
@@ -56,6 +59,7 @@ function fake(over: Partial<Account> = {}): Account {
     resendCode: jest.fn(ok),
     requestReset: jest.fn(ok),
     confirmReset: jest.fn(ok),
+    changePassword: jest.fn(ok),
     syncNow: jest.fn(ok),
     deleteAccount: jest.fn(ok),
     prepareSignOut: jest.fn(async () => 0),
@@ -221,6 +225,40 @@ describe('ResetPasswordScreen', () => {
       ),
     );
     expect(router.replace).toHaveBeenCalledWith('/sign-in');
+  });
+
+  it('can send another code, or go back to another email', async () => {
+    const account = fake();
+    await show(account, <ResetPasswordScreen />);
+    await type('Email', 'me@example.com');
+    await press('Send a code');
+    await press('Send a new code');
+    await waitFor(() => expect(account.requestReset).toHaveBeenCalledTimes(2));
+    await press('Use another email');
+    await type('Email', 'other@example.com');
+    await press('Send a code');
+    await waitFor(() => expect(account.requestReset).toHaveBeenLastCalledWith('other@example.com'));
+  });
+});
+
+describe('ChangePasswordScreen', () => {
+  it('changes the password, and says when the current one is wrong', async () => {
+    const changePassword = jest
+      .fn<Promise<void>, [string, string]>()
+      .mockRejectedValueOnce(new ApiRequestError('invalid_credentials', 'x'))
+      .mockResolvedValue(undefined);
+    await show(fake({ signedIn: true, user, changePassword }), <ChangePasswordScreen />);
+    await press('Change password');
+    expect(screen.getByText('Enter your current password.')).toBeTruthy();
+    expect(changePassword).not.toHaveBeenCalled();
+
+    await type('Current password', 'old');
+    await type('New password', 'a new password');
+    await press('Change password');
+    expect(await screen.findByText('That is not your current password.')).toBeTruthy();
+    await press('Change password');
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(changePassword).toHaveBeenLastCalledWith('old', 'a new password');
   });
 });
 

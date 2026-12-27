@@ -49,7 +49,7 @@ export const pendingEntriesQuery = (db: Db) =>
 /** What a rule has already created or been linked to, deleted ones included. */
 export const ruleEntriesQuery = (db: Db, ruleId: string) =>
   db
-    .select({ id: entries.id, date: entries.date })
+    .select({ id: entries.id, date: entries.date, createdAt: entries.createdAt })
     .from(entries)
     .where(eq(entries.recurringRuleId, ruleId));
 

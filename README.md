@@ -76,4 +76,4 @@ In development builds, **More → Design system** shows every UI component in li
 
 ## Privacy
 
-Your data is yours: you can export it as CSV at any time. The app has no sign-in yet: your data stays on your phone. No ads, and no selling or sharing of data.
+Your data is yours: you can export it as CSV at any time. It stays on your phone unless you choose to sign in, which keeps a copy on our server and syncs your phones. No ads, and no selling or sharing of data.

@@ -3,7 +3,6 @@
  * `undefined` while the first read is still running, and throw if it fails.
  */
 import type { DateString, Month } from '@asset-manager/core';
-import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo, useState } from 'react';
 
 import { getDb } from './client';
@@ -26,13 +25,12 @@ import {
   toMonthlyNets,
 } from './queries';
 import type { SettingKey } from './settings';
-
-type LiveSource = Parameters<typeof useLiveQuery>[0];
+import { useLiveRows, type LiveSource } from './useLiveRows';
 
 /** `key` names what the query asks for, such as the month. */
 function useRows<T extends LiveSource>(query: T, key = '') {
-  const { data, error, updatedAt } = useLiveQuery(query, [key]);
-  // Drizzle keeps the old rows after the query changes, until the new ones arrive.
+  const { data, error, updatedAt } = useLiveRows(query, key);
+  // The old rows stay after the query changes, until the new ones arrive.
   const [asked, setAsked] = useState<{ key: string; stale?: unknown }>({ key });
   if (asked.key !== key) setAsked({ key, stale: data });
   if (error) throw error;

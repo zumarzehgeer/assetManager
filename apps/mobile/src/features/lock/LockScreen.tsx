@@ -6,18 +6,21 @@ import { ICON_STROKE, useTheme } from '@/theme';
 import { Button, Screen, Text, TextField } from '@/ui';
 
 import { askBiometrics, askPhoneLock, hasBiometrics } from './biometrics';
+import { MAX_PIN, MIN_PIN } from './pin';
+import { usePinEntry } from './usePinEntry';
 
 export interface LockScreenProps {
-  pin: string;
+  /** Whether this is the PIN that is set. */
+  matches: (pin: string) => boolean;
   onUnlock: () => void;
   /** Turn the lock off, after a forgotten PIN. */
   onReset: () => Promise<void>;
 }
 
-export function LockScreen({ pin, onUnlock, onReset }: LockScreenProps) {
+export function LockScreen({ matches, onUnlock, onReset }: LockScreenProps) {
   const { colors, spacing } = useTheme();
-  const [typed, setTyped] = useState('');
-  const [problem, setProblem] = useState<string>();
+  const entry = usePinEntry(matches, onUnlock);
+  const { typed, problem, setProblem, waiting } = entry;
   const [canUseBiometrics, setCanUseBiometrics] = useState(false);
 
   const tryBiometrics = useCallback(async () => {
@@ -35,13 +38,6 @@ export function LockScreen({ pin, onUnlock, onReset }: LockScreenProps) {
         if (has) void offer();
       });
   }, [offer]);
-
-  const change = (next: string) => {
-    setTyped(next);
-    setProblem(undefined);
-    // No button to press: the right PIN opens as you finish it.
-    if (pin && next === pin) onUnlock();
-  };
 
   const forgot = async () => {
     const ok = await askPhoneLock().catch(() => false);
@@ -66,19 +62,17 @@ export function LockScreen({ pin, onUnlock, onReset }: LockScreenProps) {
         <TextField
           label="PIN"
           value={typed}
-          onChangeText={change}
+          onChangeText={entry.change}
+          editable={!waiting}
           keyboardType="number-pad"
           secureTextEntry
-          maxLength={8}
+          maxLength={MAX_PIN}
           error={problem}
         />
         <Button
           label="Unlock"
-          onPress={() => {
-            setProblem("That PIN isn't right.");
-            setTyped('');
-          }}
-          disabled={typed.length < 4}
+          onPress={entry.submit}
+          disabled={waiting || typed.length < MIN_PIN}
           fullWidth
         />
         {canUseBiometrics ? (

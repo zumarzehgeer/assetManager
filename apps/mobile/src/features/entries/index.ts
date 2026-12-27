@@ -3,6 +3,7 @@ export * from './EntriesScreen';
 export * from './EntryEditScreen';
 export * from './LogForm';
 export {
+  coveredBy,
   dayText,
   describeEntry,
   kindLabel,

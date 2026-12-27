@@ -125,7 +125,14 @@ Each step says what comes back to me. Never paste a password or key into a chat 
 7. **Test sync against it** with a test account (not real data): sign up, read the code in Render's
    log, add entries on the phone, sign in on a second phone or after a reinstall, and check they
    arrive.
-8. **Optional now, needed before launch:** Sentry project (`SENTRY_DSN` on Render, then redeploy;
+8. **Check that the server sees each person's own address.** Sign-in limits count tries per
+   address, so if Render has more proxies in front than `TRUST_PROXY_HOPS` says, strangers share
+   one limit. Open `<address>/v1/config` in your phone's browser on mobile data, then find that
+   request in Render's Logs and look at its `remoteAddress`. It should be the address a "what is
+   my IP" page shows on the same phone. If it is not, raise `TRUST_PROXY_HOPS` in `render.yaml` by
+   one, deploy and look again. Stop at the first value that matches: a higher one would let anyone
+   make up an address and get round the limits.
+9. **Optional now, needed before launch:** Sentry project (`SENTRY_DSN` on Render, then redeploy;
    `EXPO_PUBLIC_SENTRY_DSN` in EAS), the privacy page on GitHub Pages with the yellow blanks filled
    in (`site/privacy.html`).
 

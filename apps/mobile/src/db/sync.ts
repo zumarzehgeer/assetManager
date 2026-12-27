@@ -16,7 +16,7 @@ import {
   type PushResponse,
   type SyncTable,
 } from '@asset-manager/contracts';
-import { and, eq, inArray, isNull, like, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, isNotNull, isNull, like, or, sql } from 'drizzle-orm';
 
 import * as schema from './schema';
 import { SEEDED_AT, seedCategories, STARTING_CATEGORIES } from './seed';
@@ -55,6 +55,12 @@ export interface SyncApi {
  * notes could otherwise make 500 rows too big to ever send.
  */
 export const BATCH_CHARS = 300_000;
+
+/**
+ * Rows written by one statement. Each statement is saved to storage on its own, so a first
+ * download of thousands of rows would be slow one at a time. Well under SQLite's limits.
+ */
+const ROWS_AT_ONCE = 100;
 
 const CHILDREN_FIRST = [...SYNC_TABLES].reverse();
 
@@ -139,26 +145,61 @@ async function push(db: Db, api: SyncApi, account: string) {
   // `dirty` is in table order, so parents go first.
   for (const batch of batches(dirty.filter((s) => !waits(s)))) {
     const results = await api.push(batch, account);
+    const settled = new Map<SyncTable, Sent['row'][]>();
     for (const [i, sent] of batch.entries()) {
       const status = results[i]?.status;
       if (status === 'invalid' || status === 'missing_parent') {
         stuck[keyOf(sent)] = { at: sent.row.updatedAt, status };
       }
       if (status !== 'accepted' && status !== 'rejected') continue;
-      const table = tableFor(sent.table);
-      // A row edited while it was on its way stays dirty (F23).
-      await db
-        .update(table)
-        .set({ dirty: false, userId: account })
-        .where(and(eq(table.id, sent.row.id), eq(table.updatedAt, sent.row.updatedAt)));
+      settled.set(sent.table, [...(settled.get(sent.table) ?? []), sent.row]);
+    }
+    for (const [name, rows] of settled) {
+      const table = tableFor(name);
+      for (let i = 0; i < rows.length; i += ROWS_AT_ONCE) {
+        // A row edited while it was on its way stays dirty (F23).
+        const asSent = rows
+          .slice(i, i + ROWS_AT_ONCE)
+          .map((row) => and(eq(table.id, row.id), eq(table.updatedAt, row.updatedAt)));
+        await db
+          .update(table)
+          .set({ dirty: false, userId: account })
+          .where(or(...asSent));
+      }
     }
     await writeSetting(db, SYNC_STUCK, JSON.stringify(stuck));
   }
 }
 
+type Row = Record<string, unknown>;
+
+/** Adds rows of one table, or replaces them with what the server has. */
+async function upsert(db: Db, name: SyncTable, rows: Row[]) {
+  const table = tableFor(name);
+  // Every column takes the value from the row that was to be added.
+  const set = Object.fromEntries(
+    Object.entries(getTableColumns(table)).map(([key, column]) => [
+      key,
+      sql`excluded.${sql.identifier(column.name)}`,
+    ]),
+  );
+  // One statement, so an edit can't slip between the check and the write.
+  await db
+    .insert(table)
+    .values(rows as (typeof table.$inferInsert)[])
+    .onConflictDoUpdate({
+      target: table.id,
+      set,
+      // A local edit that is newer and not yet sent is kept.
+      setWhere: sql`${table.dirty} = 0 or ${table.updatedAt} <= excluded.${sql.identifier(table.updatedAt.name)}`,
+    });
+}
+
 /** Writes a page of rows. False if one of them couldn't be read. */
 async function apply(db: Db, account: string, rows: PullResponse['rows']): Promise<boolean> {
   let readable = true;
+  // Rows of the same table that follow each other go in together, so the order stays the server's.
+  let group: { name: SyncTable; rows: Row[] } | undefined;
   for (const { table: name, row } of rows) {
     const parsed = syncSchemas[name].safeParse(row);
     // Only a newer app could have written it; this one is asked to update (F18).
@@ -166,23 +207,14 @@ async function apply(db: Db, account: string, rows: PullResponse['rows']): Promi
       readable = false;
       continue;
     }
-    const table = tableFor(name);
-    const values = {
-      ...(parsed.data as typeof table.$inferInsert),
-      userId: account,
-      dirty: false,
-    };
-    // One statement, so an edit can't slip between the check and the write.
-    await db
-      .insert(table)
-      .values(values)
-      .onConflictDoUpdate({
-        target: table.id,
-        set: values,
-        // A local edit that is newer and not yet sent is kept.
-        setWhere: sql`${table.dirty} = 0 or ${table.updatedAt} <= ${values.updatedAt}`,
-      });
+    if (group && (group.name !== name || group.rows.length >= ROWS_AT_ONCE)) {
+      await upsert(db, group.name, group.rows);
+      group = undefined;
+    }
+    group ??= { name, rows: [] };
+    group.rows.push({ ...parsed.data, userId: account, dirty: false });
   }
+  if (group) await upsert(db, group.name, group.rows);
   return readable;
 }
 
@@ -322,6 +354,8 @@ async function forgetSync(db: Db) {
   await forgetCursor(db);
   await removeSetting(db, SYNC_RESYNC);
   await removeSetting(db, SYNC_STUCK);
+  // The next account hasn't synced yet, whatever the last one did.
+  await removeSetting(db, LAST_SYNCED);
 }
 
 /** What would go if another account took over this phone. */
@@ -403,7 +437,12 @@ async function signOut(db: Db, { keep, accountGone }: SignOut) {
     await updateAll(db, { userId: null });
   } else {
     await countWipe(db);
-    for (const name of CHILDREN_FIRST) await db.delete(tableFor(name));
+    for (const name of CHILDREN_FIRST) {
+      const table = tableFor(name);
+      // Without a condition, SQLite empties the table at once and tells no open screen (see
+      // `onTableChange`), which would go on showing what was removed.
+      await db.delete(table).where(isNotNull(table.id));
+    }
     await tidyAfterWipe(db);
     // Again once it is done, for an edit that began between the deletes (see writes.ts).
     await countWipe(db);

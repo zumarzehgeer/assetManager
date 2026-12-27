@@ -1,17 +1,16 @@
 /** Change any part of an entry, or delete it (plan section 10). */
 import { parseRupeesToPaise, type EntryKind } from '@asset-manager/core';
-import { FileQuestion } from 'lucide-react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { getWrites, useEntry, useRecurringRules } from '@/db';
+import { getWrites, useCashSnapshots, useEntry, useRecurringRules } from '@/db';
 import { useToday } from '@/lib';
 import {
   AmountKeypad,
   Button,
   DateField,
   keypadText,
-  EmptyState,
+  DeletedScreen,
   Loading,
   SAVE_FAILED,
   Screen,
@@ -23,6 +22,7 @@ import {
 } from '@/ui';
 
 import {
+  coveredBy,
   dayText,
   KINDS,
   linkedId,
@@ -54,18 +54,7 @@ export function EntryEditScreen({ id, onDone }: EntryEditScreenProps) {
       </Screen>
     );
   }
-  if (entry === null) {
-    return (
-      <Screen>
-        <EmptyState
-          icon={FileQuestion}
-          title="This entry was deleted"
-          actionLabel="Go back"
-          onAction={onDone}
-        />
-      </Screen>
-    );
-  }
+  if (entry === null) return <DeletedScreen what="entry" onBack={onDone} />;
   return <EditForm key={entry.id} entry={entry} lookup={lookup} onDone={onDone} />;
 }
 
@@ -81,6 +70,7 @@ function EditForm({
   const today = useToday();
   const toast = useToast();
   const remove = useDeleteEntry();
+  const snapshot = useCashSnapshots()?.[0];
   const [kind, setKind] = useState<EntryKind>(entry.kind);
   const [targetId, setTargetId] = useState(linkedId(entry));
   const [amount, setAmount] = useState(() => keypadText(entry.amountPaise));
@@ -114,8 +104,11 @@ function EditForm({
       onDone();
       const loanId = target ? linksFor(target).liabilityId : entry.liabilityId;
       const loan = lookup.liabilities.find((l) => l.id === loanId);
+      const balanceDay = confirm
+        ? coveredBy(date, loan?.balanceAsOf, snapshot?.date)
+        : loan?.balanceAsOf;
       const done = confirm ? 'confirmed' : 'saved';
-      toast.show({ message: savedText('Entry', loan?.balanceAsOf, date, today, done) });
+      toast.show({ message: savedText('Entry', balanceDay, date, today, done) });
     });
   };
 
@@ -186,6 +179,8 @@ function Repeat({ entry }: { entry: ListedEntry & { recurringRuleId: string | nu
   const rules = useRecurringRules();
   const run = useAction({ once: true });
   const today = useToday();
+  /** Kept if the second step fails, so trying again doesn't make a second rule. */
+  const made = useRef<string>(undefined);
   if (!rules) return null;
 
   const rule = rules.find((r) => r.id === entry.recurringRuleId);
@@ -201,8 +196,8 @@ function Repeat({ entry }: { entry: ListedEntry & { recurringRuleId: string | nu
 
   const repeat = async () => {
     const values = ruleFromEntry(entry, today);
-    const id = await getWrites().create('recurringRules', values);
-    await getWrites().update('entries', entry.id, { recurringRuleId: id });
+    made.current ??= await getWrites().create('recurringRules', values);
+    await getWrites().update('entries', entry.id, { recurringRuleId: made.current });
     toast.show({ message: `Repeats ${dayText(values.dayOfMonth)}` });
   };
 

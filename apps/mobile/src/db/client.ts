@@ -2,7 +2,7 @@
 import type { DateString } from '@asset-manager/core';
 import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { getRandomBytes } from 'expo-crypto';
-import { openDatabaseSync } from 'expo-sqlite';
+import { addDatabaseChangeListener, openDatabaseSync } from 'expo-sqlite';
 
 import { readExportRows } from './exportRows';
 import { generateDueEntries } from './generate';
@@ -17,9 +17,17 @@ let database: ExpoSQLiteDatabase | undefined;
 
 /** Opened on first use, so a failure surfaces inside the error boundary. */
 export function getDb(): ExpoSQLiteDatabase {
-  // The change listener is what lets `useLiveQuery` refresh screens after a write.
+  // The change listener is what lets `useLiveRows` refresh screens after a write.
   database ??= drizzle(openDatabaseSync(DATABASE_NAME, { enableChangeListener: true }));
   return database;
+}
+
+/** Told of every row that changes in a table, whoever changes it. Returns how to stop. */
+export function onTableChange(name: string, listener: () => void) {
+  const subscription = addDatabaseChangeListener(({ tableName }) => {
+    if (tableName === name) listener();
+  });
+  return () => subscription.remove();
 }
 
 const changeListeners = new Set<() => void>();

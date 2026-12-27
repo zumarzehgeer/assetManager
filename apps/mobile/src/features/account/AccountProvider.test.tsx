@@ -5,7 +5,7 @@ import { ApiRequestError } from '@/lib';
 
 import type { Account } from './account';
 import { AccountProvider } from './AccountProvider';
-import { PhoneNotWipedError, useAccount } from './account';
+import { OFF, PhoneNotWipedError, useAccount } from './account';
 
 const mockApi = {
   userId: jest.fn(async (): Promise<string | null> => 'me'),
@@ -22,6 +22,7 @@ const mockApi = {
   resendCode: jest.fn(),
   requestReset: jest.fn(),
   confirmReset: jest.fn(),
+  changePassword: jest.fn(async () => {}),
 };
 const mockEngine = {
   sync: jest.fn(async (): Promise<boolean> => true),
@@ -68,6 +69,8 @@ const mount = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // So no check passes on what an earlier test left behind.
+  latest = { ...OFF, signedIn: undefined, waitingForFirstSync: true };
   mockApi.userId.mockResolvedValue('me');
   mockApi.minAppVersion.mockResolvedValue('1.0.0');
   mockEngine.sync.mockResolvedValue(true);
@@ -354,7 +357,7 @@ describe('AccountProvider', () => {
     await act(async () => {
       await latest.signOut({ keep: false });
     });
-    expect(mockEngine.signOut).toHaveBeenCalledWith({ keep: false, accountGone: undefined });
+    expect(mockEngine.signOut).toHaveBeenCalledWith({ keep: false, accountGone: false });
     expect(mockApi.signOut).toHaveBeenCalled();
     expect(latest.signedIn).toBe(false);
   });
@@ -380,7 +383,7 @@ describe('AccountProvider', () => {
         await jest.advanceTimersByTimeAsync(0);
       });
       mockEngine.sync.mockClear();
-      act(() => mockChanged?.());
+      await act(async () => mockChanged?.());
       await act(async () => {
         await jest.advanceTimersByTimeAsync(5_000);
       });
@@ -388,5 +391,59 @@ describe('AccountProvider', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('after the whole-app review', () => {
+  const me = { id: 'me', email: 'me@example.com', name: 'Me', emailVerified: true };
+
+  it('lets repeating entries be made while the email is still to be confirmed', async () => {
+    mockApi.me.mockResolvedValue({ ...me, emailVerified: false });
+    mockEngine.sync.mockRejectedValue(new ApiRequestError('email_not_verified', 'x'));
+    await mount();
+    await waitFor(() => expect(latest.user?.emailVerified).toBe(false));
+    expect(latest.waitingForFirstSync).toBe(false);
+    mockApi.me.mockResolvedValue(me);
+  });
+
+  it('knows whose account it is before the server answers, and fetches the profile later', async () => {
+    const offline = new ApiRequestError('offline', 'x');
+    mockApi.me.mockRejectedValue(offline);
+    mockEngine.sync.mockRejectedValue(offline);
+    await mount();
+    await waitFor(() => expect(latest.error).toMatch(/Can't reach the server/));
+    expect(latest.userId).toBe('me');
+    expect(latest.user).toBeNull();
+
+    mockApi.me.mockResolvedValue(me);
+    mockEngine.sync.mockResolvedValue(true);
+    await act(async () => {
+      await latest.syncNow();
+    });
+    await waitFor(() => expect(latest.user?.email).toBe('me@example.com'));
+  });
+
+  it('changes the password and carries on syncing', async () => {
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    const before = mockEngine.sync.mock.calls.length;
+    await act(async () => {
+      await latest.changePassword('old one', 'a new password');
+    });
+    expect(mockApi.changePassword).toHaveBeenCalledWith(
+      expect.objectContaining({ currentPassword: 'old one', newPassword: 'a new password' }),
+    );
+    expect(mockEngine.sync.mock.calls.length).toBeGreaterThan(before);
+  });
+});
+
+describe('signing out', () => {
+  it('says whether it was because the account was deleted', async () => {
+    await mount();
+    await waitFor(() => expect(latest.signedIn).toBe(true));
+    await act(async () => latest.signOut({ keep: true }));
+    expect(latest).toMatchObject({ signedIn: false, accountDeleted: false });
+    await act(async () => latest.deleteAccount('pw'));
+    expect(latest).toMatchObject({ signedIn: false, accountDeleted: true });
   });
 });

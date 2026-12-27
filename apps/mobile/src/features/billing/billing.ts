@@ -17,8 +17,11 @@ export interface Billing {
   plans: () => Promise<Plan[]>;
   buy: (planId: string) => Promise<Purchase>;
   restore: () => Promise<ProState>;
-  /** Tells the store whose purchases these are; `null` once signed out. */
-  identify: (userId: string | null) => void;
+  /**
+   * Tells the store whose purchases these are; `null` once signed out. `forget` when the
+   * account was deleted, so the store lets go of it as well.
+   */
+  identify: (userId: string | null, forget?: boolean) => void;
 }
 
 const NOT_SOLD = 'This build does not sell Pro.';
