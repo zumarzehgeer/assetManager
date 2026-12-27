@@ -1,14 +1,15 @@
-# A daily copy of the database, encrypted, in a private bucket. Neon's free plan keeps only a
-# short history, so this is the backup. The repository is public: nothing here may be uploaded as
-# a workflow artifact, because anyone could download it.
+# A daily copy of the database, encrypted, kept as release files in a second, PRIVATE repository.
+# Neon's free plan keeps only a short history, so this is the backup. This repository is public:
+# nothing here may be uploaded as a workflow artifact, because anyone could download it.
 #
 # Needs these repository secrets (Settings > Secrets and variables > Actions):
-#   BACKUP_DATABASE_URL    Neon's direct connection string (Postgres 17)
-#   BACKUP_PASSPHRASE      a long random phrase; keep a copy somewhere other than GitHub
-#   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET   a private Cloudflare R2 bucket
+#   BACKUP_DATABASE_URL   Neon's direct connection string (Postgres 17)
+#   BACKUP_PASSPHRASE     a long random phrase; keep a copy somewhere other than GitHub
+#   BACKUP_REPO           the private repository, as owner/name (it must have at least one commit)
+#   BACKUP_REPO_TOKEN     a fine-grained token for that repository only: Contents, read and write
 # Until they are all set this run FAILS, on purpose: a green run must mean a backup exists.
-# Delete old copies with a lifecycle rule on the bucket (30 days).
-# How to restore one: docs/DEPLOYMENT.md.
+# It refuses to upload if the backup repository is not private. Copies older than 30 days are
+# deleted, but the newest 3 are always kept. How to restore one: docs/DEPLOYMENT.md.
 name: Back up the database
 
 on:
@@ -39,26 +40,24 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: auto
-          # R2 does not accept the checksums newer AWS CLI versions add on their own.
-          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
-          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
-          ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
-          BUCKET: ${{ secrets.R2_BUCKET }}
+          BACKUP_REPO: ${{ secrets.BACKUP_REPO }}
+          GH_TOKEN: ${{ secrets.BACKUP_REPO_TOKEN }}
         run: |
           set -euo pipefail
           missing=""
-          for name in DATABASE_URL PASSPHRASE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY ACCOUNT_ID BUCKET; do
+          for name in DATABASE_URL PASSPHRASE BACKUP_REPO GH_TOKEN; do
             if [ -z "${!name}" ]; then missing="$missing $name"; fi
           done
           if [ -n "$missing" ]; then
             echo "::error::Backup settings are missing (see the secrets listed in this file):$missing"
             exit 1
           fi
+          # An encrypted dump is safe, but it still must never sit in a public place.
+          test "$(gh repo view "$BACKUP_REPO" --json isPrivate --jq .isPrivate)" = "true" \
+            || { echo "::error::$BACKUP_REPO is not private; refusing to upload."; exit 1; }
           umask 077
-          file="asset-manager-$(date -u +%Y-%m-%d).dump.gpg"
+          stamp="$(date -u +%Y-%m-%d-%H%M)"
+          file="asset-manager-$stamp.dump.gpg"
           # A file, not --passphrase on the command line, which other processes could read.
           printf '%s' "$PASSPHRASE" > "$RUNNER_TEMP/passphrase"
           pg17=/usr/lib/postgresql/17/bin
@@ -68,9 +67,15 @@ jobs:
           # It must open again with the passphrase and contain the users table's data, not just a schema.
           gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" --decrypt "$file" \
             | "$pg17/pg_restore" --list | grep 'TABLE DATA public users ' > /dev/null
-          endpoint="https://$ACCOUNT_ID.r2.cloudflarestorage.com"
-          aws s3 cp "$file" "s3://$BUCKET/$file" --endpoint-url "$endpoint"
-          # And it must be in the bucket, at the size that was written.
-          size=$(stat -c %s "$file")
-          test "$(aws s3api head-object --bucket "$BUCKET" --key "$file" --endpoint-url "$endpoint" --query ContentLength --output text)" = "$size"
           rm -f "$RUNNER_TEMP/passphrase"
+          gh release create "backup-$stamp" "$file" --repo "$BACKUP_REPO" \
+            --title "Backup $stamp" --notes "Encrypted pg_dump. Restore steps: docs/DEPLOYMENT.md in the app repository."
+          # And it must be there, at the size that was written.
+          size=$(stat -c %s "$file")
+          test "$(gh release view "backup-$stamp" --repo "$BACKUP_REPO" --json assets --jq '.assets[0].size')" = "$size"
+          # Delete copies older than 30 days, but always keep the newest 3.
+          gh release list --repo "$BACKUP_REPO" --limit 400 --json tagName,createdAt \
+            --jq 'sort_by(.createdAt) | reverse | .[3:] | .[] | select((now - (.createdAt | fromdateiso8601)) > 2592000) | .tagName' \
+            | while read -r tag; do
+                gh release delete "$tag" --repo "$BACKUP_REPO" --cleanup-tag --yes
+              done
