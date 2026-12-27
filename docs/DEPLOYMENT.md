@@ -114,13 +114,14 @@ Each step says what comes back to me. Never paste a password or key into a chat 
    5. Actions > Back up the database > Run workflow. Check a release with a `.dump.gpg` file
       appears in the backup repository (Releases).
    6. Do the **test restore** below once.
-6. **Point your development build at it:** on expo.dev, open the project > Environment variables
-   and add `EXPO_PUBLIC_API_URL` = the address for the **development** environment **only**. Do
-   not add it to `preview` (Gate B testers' APK, sync off, plan F24) or `production` (the Play
-   build, which must use the live address on your own domain later). The `development` profile in
-   `eas.json` already sets `EXPO_PUBLIC_SYNC=on`, so there is nothing else to switch on; never set
-   it on for `preview`. Then run a new development build: it also needs the native pieces added
-   since the last build (netinfo, RevenueCat, Sentry).
+6. **Point your development build at it.** The value is the server address **ending in `/v1`**
+   (the app adds `/auth/signup` and the rest to it), for example
+   `https://asset-manager-api-xxxx.onrender.com/v1`. A development build gets its JavaScript from
+   your PC (Metro), which reads `apps/mobile/.env.local` (git-ignored), not EAS variables:
+   put `EXPO_PUBLIC_API_URL=<address>/v1` and `EXPO_PUBLIC_SYNC=on` there. Do **not** set the
+   address in EAS for `preview` (Gate B testers' APK, sync off, plan F24). Run a new
+   `development` build once: it also needs the native pieces added since the last build (netinfo,
+   RevenueCat, Sentry). The step-by-step phone test is in the section "Testing sync on a phone".
 7. **Test sync against it** with a test account (not real data): sign up, read the code in Render's
    log, add entries on the phone, sign in on a second phone or after a reinstall, and check they
    arrive.
@@ -135,7 +136,7 @@ Do this only when every box is true; it comes after Gate B and the Play account 
 - [ ] A domain is bought and verified in Resend; `RESEND_API_KEY` and `EMAIL_FROM` set on Render.
 - [ ] **The API is reachable on your own domain** (for example `api.your-domain`, with Render's custom
       domain setting), so a later move of host never needs a new app build.
-- [ ] The `production` EAS environment has `EXPO_PUBLIC_API_URL` = that address,
+- [ ] The `production` EAS environment has `EXPO_PUBLIC_API_URL` = that address ending in `/v1`,
       `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL`, `EXPO_PUBLIC_REVENUECAT_KEY` and
       `EXPO_PUBLIC_SENTRY_DSN` (plan Phase 8 step 2). `preview` still has none of them.
 - [ ] `SENTRY_DSN` is set on Render, and the test crash report check in `docs/RELEASE_CHECKS.md`
@@ -151,6 +152,25 @@ Do this only when every box is true; it comes after Gate B and the Play account 
 - [ ] Test accounts and test entries removed from the database (or use a fresh Neon branch).
 
 A free domain is not an option for email: Resend only sends to other people from a domain you own.
+
+## Testing sync on a phone
+
+The development build is a separate app ("Asset Manager DEV", its own application ID), so it never
+touches the real-data app. Use a made-up account and fake entries.
+
+1. In `apps/mobile`, create `.env.local` with `EXPO_PUBLIC_API_URL=<address>/v1` and
+   `EXPO_PUBLIC_SYNC=on`.
+2. Build once: `npx eas-cli@latest build --profile development --platform android`, then install the
+   APK on the phone from the link EAS gives.
+3. On the PC: `cd apps/mobile`, `npx expo start --dev-client` (add `--tunnel` if the phone cannot
+   reach the PC over the same Wi-Fi). Open the DEV app and pick the server it lists.
+4. More > Settings > Account > **Create account**: made-up email and a password. The code is not
+   emailed in test mode: read it in Render's Logs tab and enter it under **Confirm email**.
+5. Add a few fake entries, then Settings > Account > **Sync now**.
+6. Check them arrive: sign in on a second phone (or uninstall and reinstall the DEV app), or
+   look at the rows in Neon's SQL editor.
+7. Also try: airplane mode, add an entry, switch back on and sync; **Sign out** with and without
+   keeping local data.
 
 ## Test restore (do once, then after any host change)
 
