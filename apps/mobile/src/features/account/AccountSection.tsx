@@ -9,7 +9,7 @@ import { Button, Card, SectionHeader, Text } from '@/ui';
 import { useAccount } from './account';
 import { lastSyncedText } from './lastSynced';
 import { LeaveSheet } from './LeaveSheet';
-import { CONFIRM_EMAIL, SIGN_IN_RAN_OUT } from './messages';
+import { ACCOUNT_GONE, CONFIRM_EMAIL, SIGN_IN_RAN_OUT } from './messages';
 import { useToastAttempt } from './useAttempt';
 
 export function AccountSection() {
@@ -33,7 +33,7 @@ export function AccountSection() {
       setLeaving('signOut');
     });
 
-  // The account was deleted somewhere else: what to do with the data here is the person's call.
+  // The account is gone from the server: what to do with the data here is the person's call.
   const deleted = account.problem === 'account_deleted';
 
   return (
@@ -78,8 +78,7 @@ export function AccountSection() {
             {deleted ? (
               <>
                 <Text color="warning">
-                  This account was deleted from another device. Choose what to do with its data on
-                  this phone.
+                  {ACCOUNT_GONE} Choose what to do with its data on this phone.
                 </Text>
                 <Button label="Choose" onPress={() => setLeaving('accountGone')} fullWidth />
               </>

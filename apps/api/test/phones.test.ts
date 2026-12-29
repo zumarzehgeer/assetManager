@@ -1,5 +1,7 @@
 /** Two or more phones syncing through the server (the plan's Phase 6 cases). */
-import { eq } from 'drizzle-orm';
+import { readFile } from 'node:fs/promises';
+
+import { eq, getTableName, sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { generateDueEntries } from '../../mobile/src/db/generate';
@@ -509,5 +511,149 @@ describe('the plan’s other cases', () => {
     await b.sync();
     expect(await stuckCount(a.db)).toBe(1);
     expect(b.rows('entries')).toHaveLength(499);
+  });
+});
+
+describe('a server restored from a backup', () => {
+  const PER_PERSON = [
+    schema.refreshTokens,
+    schema.categories,
+    schema.assets,
+    schema.liabilities,
+    schema.recurringRules,
+    schema.entries,
+    schema.cashSnapshots,
+  ] as unknown as (typeof schema.categories)[];
+  const opened: { close: () => Promise<void> }[] = [];
+  afterAll(() => Promise.all(opened.map((each) => each.close())));
+
+  /** Copies one person's rows now, as the backup does; `restore` puts them in a new database. */
+  async function backup(email: string) {
+    const [user] = await database.db
+      .select()
+      .from(schema.users)
+      .where(eq(schema.users.email, email));
+    if (!user) throw new Error('No such person');
+    const saved: (typeof schema.categories.$inferSelect)[][] = [];
+    for (const table of PER_PERSON) {
+      saved.push(await database.db.select().from(table).where(eq(table.userId, user.id)));
+    }
+    const version = Math.max(
+      ...saved.flat().map((row) => (row.serverVersion as number | undefined) ?? 0),
+    );
+    return async function restore() {
+      const { db, ...rest } = await openTestDb();
+      opened.push(rest);
+      await db.insert(schema.users).values(user);
+      for (const [i, table] of PER_PERSON.entries()) {
+        const rows = saved[i] ?? [];
+        if (rows.length > 0) await db.insert(table).values(rows);
+      }
+      await db.execute(sql`select setval('server_version', ${version})`);
+      return { db, app: await buildApp({ config, db, logger: false }) };
+    };
+  }
+
+  it('gets back from the phones what the backup lacks, edits and deletes too', async () => {
+    const { email, a, b } = await twoPhones();
+    const edited = await a.writes.create('entries', spend({ amountPaise: 1 }));
+    const removed = await a.writes.create('entries', spend({ amountPaise: 2 }));
+    await a.sync();
+    await b.sync();
+    const restore = await backup(email);
+
+    // Synced after the backup, by either phone, and each seen only by the one that made it.
+    await a.writes.update('entries', edited, { amountPaise: 11 });
+    await a.writes.remove('entries', removed);
+    const pets = await a.writes.create('categories', category('Pets'));
+    await a.writes.create('entries', spend({ amountPaise: 3, categoryId: pets }));
+    await a.sync();
+    await b.writes.create('entries', spend({ amountPaise: 4 }));
+    await b.sync();
+    // And one that never went anywhere.
+    await b.writes.create('entries', spend({ amountPaise: 5 }));
+
+    const restored = await restore();
+    a.link.app = restored.app;
+    b.link.app = restored.app;
+    await a.sync();
+    await b.sync();
+    await a.sync();
+    expect(amounts(a)).toEqual([3, 4, 5, 11]);
+    expect(contents(a)).toEqual(contents(b));
+    const kept = await restored.db.select().from(schema.entries);
+    expect(kept.filter((row) => row.deletedAt === null)).toHaveLength(4);
+    for (const phone of [a, b]) expect(phone.rows('entries', 'dirty = 1')).toEqual([]);
+
+    // Once is enough: the next sync sends nothing.
+    let pushes = 0;
+    a.link.onAnswer = async (path) => {
+      if (path.endsWith('/sync/push')) pushes += 1;
+    };
+    await a.sync();
+    expect(pushes).toBe(0);
+  });
+
+  it('starts over even if the restored server would call the phone too far behind', async () => {
+    const { email, a } = await twoPhones();
+    const restore = await backup(email);
+    await a.writes.create('entries', spend({ amountPaise: 6 }));
+    await a.sync();
+    const restored = await restore();
+    await restored.db.update(schema.users).set({ purgedVersion: 1_000_000 });
+    a.link.app = restored.app;
+    await a.sync();
+    expect(amounts(a)).toEqual([6]);
+    expect(await restored.db.select().from(schema.entries)).toHaveLength(1);
+  });
+
+  it('finishes starting over if the app is closed half way', async () => {
+    const { email, a } = await twoPhones();
+    const restore = await backup(email);
+    await a.writes.create('entries', spend({ amountPaise: 7 }));
+    await a.sync();
+    const restored = await restore();
+    a.link.app = restored.app;
+    a.raw.exec(
+      `create trigger killed before delete on settings when old.key = 'sync_database'
+       begin select raise(abort, 'app killed'); end`,
+    );
+    await expect(a.sync()).rejects.toThrow();
+    a.raw.exec('drop trigger killed');
+    await a.sync();
+    expect(await restored.db.select().from(schema.entries)).toHaveLength(1);
+  });
+
+  it('sends everything once from a phone that never noted which database it used', async () => {
+    const { email, a } = await twoPhones();
+    const restore = await backup(email);
+    await a.writes.create('entries', spend({ amountPaise: 8 }));
+    await a.sync();
+    a.raw.exec("delete from settings where key = 'sync_database'");
+    const restored = await restore();
+    a.link.app = restored.app;
+    await a.sync();
+    expect(await restored.db.select().from(schema.entries)).toHaveLength(1);
+  });
+
+  it('notices the ID being removed by hand, as after a restore made by Neon', async () => {
+    const { a } = await twoPhones();
+    const noted = () =>
+      a.raw.prepare("select value from settings where key = 'sync_database'").get()?.value;
+    const before = noted();
+    await database.db.delete(schema.databaseIdentity);
+    await a.sync();
+    expect(noted()).not.toBe(before);
+    expect(await database.db.select().from(schema.databaseIdentity)).toHaveLength(1);
+  });
+
+  it('has its ID left out of the backup', async () => {
+    const workflow = await readFile(
+      new URL('../../../.github/workflows/backup.yml', import.meta.url),
+      'utf8',
+    );
+    expect(workflow).toContain(
+      `--exclude-table-data=public.${getTableName(schema.databaseIdentity)} `,
+    );
   });
 });

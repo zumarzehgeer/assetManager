@@ -2,6 +2,7 @@
 import { Button, Sheet, Text } from '@/ui';
 
 import { useAccount } from './account';
+import { ACCOUNT_GONE } from './messages';
 import { useToastAttempt } from './useAttempt';
 
 export function LeaveSheet({
@@ -28,12 +29,34 @@ export function LeaveSheet({
       onClose();
     });
 
+  const remove = (
+    <Button
+      key="remove"
+      label="Remove data and sign out"
+      variant="destructive"
+      onPress={() => void leave(false)}
+      loading={busy}
+      fullWidth
+    />
+  );
+  const keep = (
+    <Button
+      key="keep"
+      label="Keep data and sign out"
+      variant={accountGone ? 'primary' : 'secondary'}
+      onPress={() => void leave(true)}
+      loading={busy}
+      fullWidth
+    />
+  );
+
   return (
     <Sheet
       visible={visible}
       onClose={onClose}
-      title={accountGone ? 'This account was deleted' : 'Sign out'}
+      title={accountGone ? 'Account not found' : 'Sign out'}
     >
+      {accountGone ? <Text>{ACCOUNT_GONE}</Text> : null}
       {lost > 0 ? (
         <Text>
           {lost} {lost === 1 ? "entry hasn't" : "entries haven't"} synced and will be lost if you
@@ -43,23 +66,11 @@ export function LeaveSheet({
       <Text>Keep a copy of your data on this phone, or remove it?</Text>
       <Text variant="caption" color="textMuted">
         {accountGone
-          ? 'Kept data can join any account you sign in to next.'
+          ? 'Kept data can join any account you sign in to or create next.'
           : 'Kept data can only join the same account when you sign in again.'}
       </Text>
-      <Button
-        label="Remove data and sign out"
-        variant="destructive"
-        onPress={() => void leave(false)}
-        loading={busy}
-        fullWidth
-      />
-      <Button
-        label="Keep data and sign out"
-        variant="secondary"
-        onPress={() => void leave(true)}
-        loading={busy}
-        fullWidth
-      />
+      {/* With the account gone, this phone may hold the only copy, so keeping it comes first. */}
+      {accountGone ? [keep, remove] : [remove, keep]}
       {lost > 0 && onTryAgain ? (
         <Button label="Try syncing again" variant="ghost" onPress={onTryAgain} fullWidth />
       ) : null}

@@ -11,6 +11,7 @@ import {
   SYNC_BATCH_SIZE,
   SYNC_TABLES,
   syncSchemas,
+  type ApiError,
   type PullResponse,
   type PushRequest,
   type PushResponse,
@@ -27,6 +28,7 @@ import {
   LAST_SYNCED,
   SYNC_ACCOUNT,
   SYNC_CURSOR,
+  SYNC_DATABASE,
   SYNC_DETACHED,
   SYNC_FULL,
   SYNC_RESYNC,
@@ -39,15 +41,16 @@ import type { Db } from './types';
 
 /**
  * Each call names the account the rows belong to, and is refused if someone else is signed
- * in by the time it is sent.
+ * in by the time it is sent. `database` is the one this phone last synced with, if any: both
+ * throw an error with `code: 'database_changed'` if the server now uses another.
  */
 export interface SyncApi {
   /** Who is signed in, or null. */
   userId(): Promise<string | null>;
   /** Results come back in the order the rows were sent. */
-  push(rows: PushRequest['rows'], userId: string): Promise<PushResponse['results']>;
+  push(rows: PushRequest['rows'], userId: string, database?: string): Promise<PushResponse>;
   /** Throws an error with `code: 'resync_required'` if this phone is too far behind. */
-  pull(since: number, full: boolean, userId: string): Promise<PullResponse>;
+  pull(since: number, full: boolean, userId: string, database?: string): Promise<PullResponse>;
 }
 
 /**
@@ -144,7 +147,10 @@ async function push(db: Db, api: SyncApi, account: string) {
 
   // `dirty` is in table order, so parents go first.
   for (const batch of batches(dirty.filter((s) => !waits(s)))) {
-    const results = await api.push(batch, account);
+    const known = await readSetting(db, SYNC_DATABASE);
+    const { results, database } = await api.push(batch, account, known);
+    // Before any row counts as sent, so it is always known which database has it.
+    if (database !== known) await writeSetting(db, SYNC_DATABASE, database);
     const settled = new Map<SyncTable, Sent['row'][]>();
     for (const [i, sent] of batch.entries()) {
       const status = results[i]?.status;
@@ -225,7 +231,9 @@ async function pull(db: Db, api: SyncApi, account: string) {
   if (full) await writeSetting(db, SYNC_FULL, 'yes');
   let readAll = true;
   for (;;) {
-    const page = await api.pull(cursor, full, account);
+    const known = await readSetting(db, SYNC_DATABASE);
+    const page = await api.pull(cursor, full, account, known);
+    if (page.database !== known) await writeSetting(db, SYNC_DATABASE, page.database);
     readAll = (await apply(db, account, page.rows)) && readAll;
     cursor = page.cursor;
     // Not saved past a row this app couldn't read, so an updated app gets it. Until then each
@@ -236,7 +244,8 @@ async function pull(db: Db, api: SyncApi, account: string) {
   if (readAll) await removeSetting(db, SYNC_FULL);
 }
 
-const needsResync = (error: unknown) => (error as { code?: string }).code === 'resync_required';
+const hasCode = (error: unknown, code: ApiError['code']) =>
+  (error as { code?: string }).code === code;
 
 /** Forgets what has been synced, so the next pull brings everything. */
 async function forgetCursor(db: Db) {
@@ -289,21 +298,48 @@ async function dropSynced(db: Db) {
   await removeSetting(db, SYNC_RESYNC);
 }
 
+/**
+ * The server's database was restored from a backup, and may lack what this phone already sent:
+ * send all of it again, then download everything. The later edit still wins, row by row. A row
+ * deleted elsewhere so long ago that the server has purged it can come back from a phone that
+ * never heard; that is better than losing rows.
+ */
+async function startOver(db: Db) {
+  // The database is forgotten last, so if the app is closed half way this is done again.
+  await updateAll(db, { dirty: true });
+  await forgetCursor(db);
+  await removeSetting(db, SYNC_DATABASE);
+}
+
+async function pushAndPull(db: Db, api: SyncApi, account: string) {
+  await push(db, api, account);
+  try {
+    await pull(db, api, account);
+  } catch (error) {
+    if (!hasCode(error, 'resync_required')) throw error;
+    await dropSynced(db);
+    // Rows kept for what hangs on them go up first, or those entries stay stuck.
+    await push(db, api, account);
+    await pull(db, api, account);
+  }
+}
+
 /** False if there was nobody to sync for, so nothing was pulled. */
 async function syncNow(db: Db, api: SyncApi): Promise<boolean> {
   const account = await readSetting(db, SYNC_ACCOUNT);
   // This phone's rows only ever go to the account they belong to.
   if (!account || (await api.userId()) !== account) return false;
   if (await readSetting(db, SYNC_RESYNC)) await dropSynced(db);
-  await push(db, api, account);
+  // Synced by a version of the app that didn't note which database it was.
+  if ((await readSetting(db, SYNC_CURSOR)) && !(await readSetting(db, SYNC_DATABASE))) {
+    await startOver(db);
+  }
   try {
-    await pull(db, api, account);
+    await pushAndPull(db, api, account);
   } catch (error) {
-    if (!needsResync(error)) throw error;
-    await dropSynced(db);
-    // Rows kept for what hangs on them go up first, or those entries stay stuck.
-    await push(db, api, account);
-    await pull(db, api, account);
+    if (!hasCode(error, 'database_changed')) throw error;
+    await startOver(db);
+    await pushAndPull(db, api, account);
   }
   await writeSetting(db, LAST_SYNCED, new Date().toISOString());
   return true;
@@ -352,6 +388,7 @@ async function countWipe(db: Db) {
 
 async function forgetSync(db: Db) {
   await forgetCursor(db);
+  await removeSetting(db, SYNC_DATABASE);
   await removeSetting(db, SYNC_RESYNC);
   await removeSetting(db, SYNC_STUCK);
   // The next account hasn't synced yet, whatever the last one did.

@@ -12,7 +12,7 @@ export function pullRows(
   db: Db,
   userId: string,
   { since, full }: { since: number; full?: boolean },
-): Promise<PullResponse> {
+): Promise<Omit<PullResponse, 'database'>> {
   return db.transaction(async (tx) => {
     if (!(await lockUser(tx, userId, 'share'))) throw accountDeleted();
     await lockSync(tx, userId, 'read');

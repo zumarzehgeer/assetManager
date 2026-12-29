@@ -27,5 +27,7 @@ export const emailTaken = () =>
   new ApiFailure(409, 'email_taken', 'That email already has an account.');
 export const emailNotVerified = () =>
   new ApiFailure(403, 'email_not_verified', 'Confirm your email to start syncing.');
+export const databaseChanged = () =>
+  new ApiFailure(409, 'database_changed', 'The server was restored; send everything again.');
 export const resyncRequired = () =>
   new ApiFailure(409, 'resync_required', 'This device is too far behind; download everything.');

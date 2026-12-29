@@ -237,18 +237,17 @@ export function createApiClient({
       );
     },
     userId: async () => (await saved())?.userId ?? null,
-    push: async (rows: PushRequest['rows'], userId: string) =>
-      (
-        await request('POST', '/sync/push', {
-          schema: pushResponseSchema,
-          body: { rows },
-          as: userId,
-        })
-      ).results,
-    pull: (since: number, full: boolean, userId: string) =>
-      request('GET', `/sync/pull?since=${since}${full ? '&full=true' : ''}`, {
-        schema: pullResponseSchema,
+    push: (rows: PushRequest['rows'], userId: string, database?: string) =>
+      request('POST', '/sync/push', {
+        schema: pushResponseSchema,
+        body: { database, rows },
         as: userId,
       }),
+    pull: (since: number, full: boolean, userId: string, database?: string) =>
+      request(
+        'GET',
+        `/sync/pull?since=${since}${full ? '&full=true' : ''}${database ? `&database=${database}` : ''}`,
+        { schema: pullResponseSchema, as: userId },
+      ),
   };
 }

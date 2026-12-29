@@ -35,7 +35,7 @@ const signedIn = (accessToken: string, refreshToken: string) => ({
 });
 const tokens = { accessToken: 'access-2', refreshToken: 'refresh-2' };
 const failure = (code: string): Answer => [401, { code, message: 'x' }];
-const pushed: Answer = [200, { results: [] }];
+const pushed: Answer = [200, { database: '00000000-0000-4000-a000-000000000001', results: [] }];
 
 describe('the API client', () => {
   it('deletes the account with the password, as the signed-in person', async () => {
