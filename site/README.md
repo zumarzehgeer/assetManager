@@ -2,14 +2,14 @@
 
 ## The privacy policy
 
-`privacy.html` is the privacy policy. Publish this folder with GitHub Pages (or any static host)
-on your domain, and set the address in the app's builds as `EXPO_PUBLIC_PRIVACY_URL`.
+`privacy.html` is the privacy policy. `.github/workflows/pages.yml` publishes it with GitHub Pages
+whenever it changes on `main`, at <https://zumarzehgeer.github.io/assetManager/privacy.html>. GitHub
+Pages has to be switched on once: Settings > Pages > Source > GitHub Actions.
 
-Everything highlighted yellow in the page is a blank to fill in before publishing: your name, the
-support and grievance email, the hosting provider, your server's address, how long logs are kept
-and the date. The 30-day backup claim also needs confirming with the hosting provider you choose.
-Read it once more against what the app does at the time you publish, and have someone qualified
-check it if you can.
+Read it again against what the app does, and update the date, whenever one of these changes: the
+hosting provider or its region, the server's address (the delete-account link), a paid Render or
+Sentry plan (how long logs and crash reports are kept), or a new service that handles data. Have
+someone qualified check it if you can.
 
 ## In the app
 
