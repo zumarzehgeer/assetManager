@@ -47,6 +47,8 @@ export async function newPhone(app: App) {
   let stored: SavedSession | null = null;
   const link = {
     online: true,
+    /** The server it reaches; another one stands for a restored database. */
+    app,
     /** Runs when a request has reached the server, before the phone hears back. */
     onAnswer: undefined as ((path: string) => Promise<void>) | undefined,
   };
@@ -54,7 +56,7 @@ export async function newPhone(app: App) {
   const send = async (input: string | URL | Request, init?: RequestInit) => {
     if (!link.online) throw new TypeError('Network request failed');
     const path = new URL(String(input)).pathname + new URL(String(input)).search;
-    const response = await app.inject({
+    const response = await link.app.inject({
       method: init?.method as 'GET' | 'POST' | 'DELETE',
       url: path,
       headers: init?.headers as Record<string, string>,

@@ -19,7 +19,7 @@ apps/
     src/log.ts            keeps query values out of the log
     src/auth/             passwords, tokens, emailed codes and limits on tries
     src/sync/             push, pull and the purge of old deletes
-    src/db/               Postgres schema (Drizzle) and migrations
+    src/db/               Postgres schema (Drizzle), migrations, and the ID that tells phones of a restore
     test/                 against a real Postgres in CI, an embedded one (PGlite) locally
                           test/phones.test.ts syncs the app's own database code with this server,
                           so db/ and lib/api.ts must stay free of Expo and `@/` imports
@@ -65,7 +65,8 @@ db/                       the phone's database (SQLite through Drizzle)
   seed.ts                 the starting categories, with fixed IDs
   generate.ts             creates due repeating entries: pending, added once, never changed
   useLiveRows.ts          reads again when a table changes, at most every 100 ms in a flood of changes
-  sync.ts                 push, pull, attaching an account and signing out
+  sync.ts                 push, pull, starting over after a server restore, attaching an account and
+                          signing out
   tables.ts               the synced tables by name, shared by writes.ts and sync.ts
   exportRows.ts           every row, for the CSV export
 dev/                      development-only screens: Design system, Home preview, Database check

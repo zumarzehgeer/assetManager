@@ -61,12 +61,20 @@ jobs:
           # A file, not --passphrase on the command line, which other processes could read.
           printf '%s' "$PASSPHRASE" > "$RUNNER_TEMP/passphrase"
           pg17=/usr/lib/postgresql/17/bin
-          "$pg17/pg_dump" --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+          # The database's ID is left out, so a restored one gets a new ID and phones send again
+          # what the backup lacks (apps/api/src/db/identity.ts).
+          "$pg17/pg_dump" --format=custom --no-owner --no-privileges \
+            --exclude-table-data=public.database_identity "$DATABASE_URL" \
             | gpg --batch --yes --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" \
                 --symmetric --cipher-algo AES256 -o "$file"
           # It must open again with the passphrase and contain the users table's data, not just a schema.
-          gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" --decrypt "$file" \
-            | "$pg17/pg_restore" --list | grep 'TABLE DATA public users ' > /dev/null
+          contents="$(gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/passphrase" --decrypt "$file" \
+            | "$pg17/pg_restore" --list)"
+          grep -q 'TABLE DATA public users ' <<< "$contents"
+          if grep -q 'TABLE DATA public database_identity ' <<< "$contents"; then
+            echo "::error::The backup contains the database's ID, so phones would not notice a restore."
+            exit 1
+          fi
           rm -f "$RUNNER_TEMP/passphrase"
           gh release create "backup-$stamp" "$file" --repo "$BACKUP_REPO" \
             --title "Backup $stamp" --notes "Encrypted pg_dump. Restore steps: docs/DEPLOYMENT.md in the app repository."

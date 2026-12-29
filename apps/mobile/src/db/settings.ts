@@ -25,6 +25,8 @@ export const generatedThroughKey = (ruleId: string) =>
 export const SYNC_ACCOUNT = 'sync_account';
 /** The server version this phone has pulled up to. */
 export const SYNC_CURSOR = 'sync_cursor';
+/** Which server database this phone last synced with: a restored one has a new ID. */
+export const SYNC_DATABASE = 'sync_database';
 /** Present while a download from the start is under way. */
 export const SYNC_FULL = 'sync_full';
 /** Rows the server wouldn't take, and why. */
@@ -44,6 +46,7 @@ export const PRO_CACHE = 'pro_cache';
 export type SettingKey =
   | typeof SYNC_ACCOUNT
   | typeof SYNC_CURSOR
+  | typeof SYNC_DATABASE
   | typeof SYNC_FULL
   | typeof SYNC_STUCK
   | typeof SYNC_DETACHED

@@ -22,6 +22,13 @@
       "when": 1797758872477,
       "tag": "0002_purged_version",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798555836301,
+      "tag": "0003_database_identity",
+      "breakpoints": true
     }
   ]
 }

@@ -29,6 +29,19 @@ import {
 /** One counter for every synced table; a pull asks for everything above what it has (F18). */
 export const serverVersion = pgSequence('server_version');
 
+/**
+ * One row, naming this database to the phones (see `identity.ts`). The backup leaves the row
+ * out, so a restored database names itself anew and phones know to send everything again.
+ */
+export const databaseIdentity = pgTable(
+  'database_identity',
+  {
+    onlyRow: boolean('only_row').primaryKey().default(true),
+    id: uuid('id').notNull().defaultRandom(),
+  },
+  (t) => [check('database_identity_one_row', sql`${t.onlyRow}`)],
+);
+
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'string' });
 const money = (name: string) => bigint(name, { mode: 'number' });
 const day = (name: string) => date(name, { mode: 'string' });

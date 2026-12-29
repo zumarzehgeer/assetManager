@@ -38,11 +38,21 @@ export const SYNC_BATCH_SIZE = 500;
  */
 const rowEnvelope = z.object({ table: z.enum(SYNC_TABLES), row: z.unknown() });
 
+/**
+ * Which database the server is using. A database restored from a backup has a new one, and so
+ * may lack rows that phones have already sent. A phone names the one it last synced with, and
+ * is refused with `database_changed` if that is no longer the one in use.
+ */
+const databaseId = z.uuid();
+
 export const pushRequestSchema = z.object({
+  /** Left out by a phone that hasn't synced yet. */
+  database: databaseId.optional(),
   rows: z.array(rowEnvelope).max(SYNC_BATCH_SIZE),
 });
 
 export const pushResponseSchema = z.object({
+  database: databaseId,
   results: z.array(
     z.object({
       table: z.enum(SYNC_TABLES),
@@ -64,9 +74,12 @@ export const pullQuerySchema = z.object({
    * paging past old purges isn't refused again.
    */
   full: z.stringbool().optional(),
+  /** Left out by a phone that hasn't synced yet. */
+  database: databaseId.optional(),
 });
 
 export const pullResponseSchema = z.object({
+  database: databaseId,
   rows: z.array(rowEnvelope).max(SYNC_BATCH_SIZE),
   /** Pass as `since` next time. */
   cursor: z.int().nonnegative(),
@@ -80,6 +93,8 @@ export const API_ERROR_CODES = [
   'account_deleted',
   /** The cursor is older than the oldest purged delete (F22). */
   'resync_required',
+  /** The server's database was restored: send everything again, then download everything. */
+  'database_changed',
   /** Confirm the email before syncing (F28). */
   'email_not_verified',
   /** Wrong email or password; which one is never said. */

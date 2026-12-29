@@ -8,6 +8,9 @@ export const CONFIRM_EMAIL = 'Confirm your email to start syncing.';
 /** Said in the prompt, in Settings, and when signed out after a restart. */
 export const SIGN_IN_RAN_OUT =
   'Your sign-in has run out. Your data on this phone is safe. Sign in again to carry on syncing.';
+/** The server can't tell a deleted account from one it lost, so neither is claimed. */
+export const ACCOUNT_GONE =
+  'This account is no longer on our server. It may have been deleted from another device.';
 const FALLBACK = "That didn't work. Try again.";
 
 const MESSAGES: Partial<Record<ApiRequestError['code'], string>> = {
@@ -20,7 +23,7 @@ const MESSAGES: Partial<Record<ApiRequestError['code'], string>> = {
   email_not_verified: CONFIRM_EMAIL,
   invalid_request: 'Check what you typed and try again.',
   session_expired: SIGN_IN_RAN_OUT,
-  account_deleted: 'This account was deleted from another device.',
+  account_deleted: ACCOUNT_GONE,
 };
 
 /** Wording a form needs to change for itself, by what the server said. */

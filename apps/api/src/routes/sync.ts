@@ -9,6 +9,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 
 import { requireUser, signedIn } from '../auth/requireUser';
 import type { AccountDeps } from '../deps';
+import { checkDatabase } from '../db/identity';
 import { emailNotVerified } from '../errors';
 import { pullRows } from '../sync/pull';
 import { pushRows } from '../sync/push';
@@ -32,9 +33,10 @@ export const syncRoutes: FastifyPluginAsyncZod<AccountDeps> = async (
         response: { 200: pushResponseSchema },
       },
     },
-    async (request) => ({
-      results: await pushRows(db, request.userId, request.body.rows, request.log, reportError),
-    }),
+    async ({ userId, body, log }) => {
+      const database = await checkDatabase(db, body.database);
+      return { database, results: await pushRows(db, userId, body.rows, log, reportError) };
+    },
   );
 
   app.get(
@@ -46,6 +48,10 @@ export const syncRoutes: FastifyPluginAsyncZod<AccountDeps> = async (
         response: { 200: pullResponseSchema },
       },
     },
-    async (request) => pullRows(db, request.userId, request.query),
+    async ({ userId, query }) => {
+      // Before anything else: `resync_required` would make the phone drop rows only it has.
+      const database = await checkDatabase(db, query.database);
+      return { database, ...(await pullRows(db, userId, query)) };
+    },
   );
 };

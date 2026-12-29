@@ -10,6 +10,8 @@ import { createSyncEngine, type SyncApi } from './sync';
 import { openTestDb } from './testing/testDb';
 import { createWrites } from './writes';
 
+const DATABASE = '00000000-0000-4000-a000-000000000001';
+
 const rent = {
   ...(STARTING_CATEGORIES[0] as (typeof STARTING_CATEGORIES)[number]),
   name: 'Flat rent',
@@ -26,8 +28,12 @@ it('keeps a newer local edit over what it pulls, and takes the rest', async () =
   const api: SyncApi = {
     userId: async () => 'someone',
     // The phone's edit is still waiting to be sent.
-    push: async (rows) => rows.map((r) => ({ table: r.table, id: '', status: 'missing_parent' })),
+    push: async (rows) => ({
+      database: DATABASE,
+      results: rows.map((r) => ({ table: r.table, id: '', status: 'missing_parent' })),
+    }),
     pull: async () => ({
+      database: DATABASE,
       rows: pulled.map((row) => ({ table: 'categories', row })),
       cursor: 2,
       hasMore: false,
@@ -51,10 +57,13 @@ function quietServer(over: Partial<SyncApi> = {}) {
   const asked: number[] = [];
   const api: SyncApi = {
     userId: async () => 'someone',
-    push: async (rows) => rows.map((r) => ({ table: r.table, id: '', status: 'accepted' })),
+    push: async (rows) => ({
+      database: DATABASE,
+      results: rows.map((r) => ({ table: r.table, id: '', status: 'accepted' })),
+    }),
     pull: async (since) => {
       asked.push(since);
-      return { rows: [], cursor: 9, hasMore: false };
+      return { database: DATABASE, rows: [], cursor: 9, hasMore: false };
     },
     ...over,
   };
@@ -71,7 +80,9 @@ it('writes a long download a hundred rows at a time, all of it and in order', as
   }));
   // A row that comes twice ends as its later copy.
   rows.push({ table: 'categories', row: { ...rent, id: id(249), name: 'Later', updatedAt } });
-  const { api } = quietServer({ pull: async () => ({ rows, cursor: 9, hasMore: false }) });
+  const { api } = quietServer({
+    pull: async () => ({ database: DATABASE, rows, cursor: 9, hasMore: false }),
+  });
   const engine = createSyncEngine(db, api);
   await engine.attach('someone');
   let statements = 0;
@@ -96,7 +107,12 @@ it('asks again for a row it cannot read, until an updated app can', async () => 
       asked.push(since);
       // From a newer app: a kind of category this one has never heard of.
       const row = { ...rent, updatedAt: '2026-01-01T00:00:00.000Z', kind: 'transfer' };
-      return { rows: [{ table: 'categories', row }], cursor: 9, hasMore: false };
+      return {
+        database: DATABASE,
+        rows: [{ table: 'categories', row }],
+        cursor: 9,
+        hasMore: false,
+      };
     },
   });
   const engine = createSyncEngine(db, api);

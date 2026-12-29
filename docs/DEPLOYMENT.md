@@ -3,7 +3,7 @@
 How the server runs, what each step needs from you, and how to move later. Decision (27 Dec 2026):
 **run production on free tiers (Render for the server, Neon for the database) until about 100 paying
 customers, then move to paid hosting.** The app keeps a full copy of the data on each phone, so a
-lost database means phones re-sync, not that everything is gone.
+lost database is not the end of it: see "Restoring for real" for what phones do then.
 
 ## What runs where
 
@@ -208,6 +208,30 @@ Tools on your Windows PC first, once:
 6. Delete the scratch branch or project. Write the date in the record table of
    `docs/RELEASE_CHECKS.md`.
 
+## Restoring for real
+
+Each database has an ID (table `database_identity`), which phones remember. Backups leave it out, so
+a restored database gives itself a new one. When a phone sees a new ID, it sends all its entries
+again and then downloads everything, so what was added after the backup comes back from the phones.
+
+1. Restore the newest backup into a **new, empty** database, as in the test restore above.
+2. **Only if you used Neon's own restore or a Neon branch instead of our backup file:** those copy the
+   ID too, so phones would not notice. Run `delete from database_identity;` in the SQL editor of the
+   restored database **before the server uses it**. (Running it when it wasn't needed does no harm:
+   phones just send everything once more.)
+3. Change `DATABASE_URL` on Render, and the `BACKUP_DATABASE_URL` secret on GitHub. Render restarts
+   the server.
+4. Sync a phone and check that an entry made after the backup is on the server.
+
+What a restore can't bring back by itself:
+
+- **Accounts created after the backup.** Those people are told the account is no longer on the
+  server. If they choose "Keep data and sign out" and create the account again, their data uploads.
+  The same goes for everyone if there is no backup at all.
+- **Entries that were only on a phone that is lost** or was wiped since the backup.
+- **Accounts deleted after the backup are back.** Delete them again: people were promised it.
+- An entry deleted more than 180 days ago can reappear from a phone that hadn't synced since.
+
 ## When to move to paid hosting
 
 Move when any of these happens, whichever is first:
@@ -217,8 +241,8 @@ Move when any of these happens, whichever is first:
 - customers complain about slow first requests, or Render's pinger is blocked;
 - either provider's terms or free limits change in a way that affects us.
 
-How: pick the new host; create the database; restore the latest backup into it (the same steps as
-the test restore); copy the variables from `render.yaml`; change `DATABASE_URL`; point the
+How: pick the new host; create the database; restore a backup made just before into it (the
+same steps as the test restore; phones then send everything once more, which is expected); copy the variables from `render.yaml`; change `DATABASE_URL`; point the
 `EXPO_PUBLIC_API_URL` build variable at the new address. Phones keep working meanwhile: they sync
 again when the address answers. Because the address is baked into the app, put the API behind
 **your own domain** before launch, so a move never needs a new app build.

@@ -392,7 +392,7 @@ describe('after the review', () => {
     await show(fake({ signedIn: true, user, problem: 'account_deleted' }), <AccountSection />);
     await press('Choose');
     expect(
-      await screen.findByText('Kept data can join any account you sign in to next.'),
+      await screen.findByText('Kept data can join any account you sign in to or create next.'),
     ).toBeTruthy();
   });
 
@@ -403,6 +403,14 @@ describe('after the review', () => {
     const remove = labels.indexOf('Remove data and sign out');
     expect(remove).toBeGreaterThan(-1);
     expect(remove).toBeLessThan(labels.indexOf('Keep data and sign out'));
+  });
+
+  it('makes keeping the data the first choice when the account is gone', async () => {
+    await show(fake({ signedIn: true, user, problem: 'account_deleted' }), <AccountPrompts />);
+    const labels = (await screen.findAllByRole('button')).map((b) => b.props.accessibilityLabel);
+    const keep = labels.indexOf('Keep data and sign out');
+    expect(keep).toBeGreaterThan(-1);
+    expect(keep).toBeLessThan(labels.indexOf('Remove data and sign out'));
   });
 
   it.each([
@@ -442,7 +450,7 @@ describe('AccountPrompts', () => {
   it('asks what to do with the data when the account was deleted', async () => {
     const account = fake({ signedIn: true, user, problem: 'account_deleted' });
     await show(account, <AccountPrompts />);
-    expect(await screen.findByText('This account was deleted')).toBeTruthy();
+    expect(await screen.findByText('Account not found')).toBeTruthy();
     await press('Keep data and sign out');
     await waitFor(() =>
       expect(account.signOut).toHaveBeenCalledWith({ keep: true, accountGone: true }),
@@ -452,7 +460,7 @@ describe('AccountPrompts', () => {
   it('stays quiet while the app is locked', async () => {
     mockLocked = true;
     await show(fake({ signedIn: true, user, problem: 'account_deleted' }), <AccountPrompts />);
-    expect(screen.queryByText('This account was deleted')).toBeNull();
+    expect(screen.queryByText('Account not found')).toBeNull();
   });
 
   it('does not ask to sign in again on the sign-in screen itself', async () => {
