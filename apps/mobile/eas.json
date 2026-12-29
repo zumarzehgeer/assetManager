@@ -24,6 +24,12 @@
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
+    "closed": {
+      "extends": "preview",
+      "distribution": "store",
+      "environment": "preview",
+      "android": { "buildType": "app-bundle" }
+    },
     "production": {
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" },
