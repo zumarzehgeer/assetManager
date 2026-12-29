@@ -201,6 +201,38 @@ shows and the app behaves as before.
 - `db/performance.test.ts` runs the reads Home, Entries and Assets do over 6,000 entries.
 - What needs a phone or a live service is in `docs/RELEASE_CHECKS.md`.
 
+## Over-the-air updates
+
+`expo-updates` lets a fix to the JavaScript reach phones without a new build. The app looks for one
+each time it opens, downloads it in the background and uses it the **next** time it is opened; it
+never waits for it.
+
+```bash
+npm run update -- preview "What it fixes"      # testers: the preview APK and Play's closed test
+npm run update -- production "What it fixes"   # everyone on the Play build
+```
+
+- **Never run `eas update` itself.** It ignores the settings in `eas.json`, so the update reaches no
+  phone. The script (`scripts/publish-update.mjs`) adds them, and refuses uncommitted changes. For
+  `production`, `metro.config.js` also refuses one without the RevenueCat key or the server's
+  address, which would unlock Pro or remove accounts (`apps/mobile/release/settings.js`).
+- **Only builds with the same native code get it** (`runtimeVersion` is a fingerprint of it, F37). A
+  new or updated native package, plugin, icon, `app.json` change or script in
+  `apps/mobile/package.json` needs a new build. Compare the runtime version the command prints with
+  the build's page on expo.dev: if they differ, no phone gets the update. To fix an older build,
+  publish from a branch made at the commit it was built from.
+- Try it on `preview` first: open the app twice.
+- An update can carry a new database migration, but going back to older JavaScript doesn't undo it.
+  Keep to migrations the older app can live with.
+- **To undo one:** `npx eas-cli@latest update:rollback` in `apps/mobile`. Phones follow the next time
+  they check.
+- Crash reports from an update show readable code only if its source maps are sent: right after
+  publishing, in `apps/mobile`, run `npx sentry-expo-upload-sourcemaps dist` with `SENTRY_ORG`,
+  `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN` set.
+- A development build takes its JavaScript from your PC and has no channel, so it gets no updates.
+- Downloaded updates are kept out of Android's backup (`plugins/withBackupRules.js`), which has a size
+  limit. The check sends Expo a random ID for the install, which the privacy policy says.
+
 ## Pro
 
 - `features/billing` is the only place that knows about RevenueCat (`revenueCat.ts`, behind the

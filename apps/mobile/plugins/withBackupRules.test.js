@@ -11,9 +11,11 @@ it('is used instead of the secure store rules', () => {
 });
 
 // One "include" and Android backs up nothing else, so the database would be left behind.
-it('backs up everything except secure storage', () => {
+it('backs up everything except secure storage and downloaded updates', () => {
   for (const xml of Object.values(FILES)) {
     expect(xml).not.toContain('<include');
     expect(xml).toContain('<exclude domain="sharedpref" path="SecureStore"/>');
+    expect(xml).toContain('<exclude domain="file" path=".expo-internal/"/>');
+    expect(xml).toContain('<exclude domain="database" path="updates.db"/>');
   }
 });
