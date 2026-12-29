@@ -4,31 +4,18 @@
  */
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+import { requireReleaseSettings } from './release/settings';
+
 /** Permanent once the app is on the Play Store. */
 const APPLICATION_ID = 'com.zumarzehgeer.assetmanager';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  // Without the key a build sells nothing and unlocks everything, which is right for a preview
-  // APK and wrong for the Play build. `EAS_BUILD_PROFILE` is set only on EAS's own servers.
-  if (process.env.EAS_BUILD_PROFILE === 'production' && !process.env.EXPO_PUBLIC_REVENUECAT_KEY) {
-    throw new Error(
-      'Set EXPO_PUBLIC_REVENUECAT_KEY as an EAS environment variable: a production build without it would unlock Pro for everyone.',
-    );
-  }
-
-  // The Play build has accounts, and without an address it would quietly ship with none.
-  if (
-    process.env.EAS_BUILD_PROFILE === 'production' &&
-    process.env.EXPO_PUBLIC_SYNC === 'on' &&
-    !process.env.EXPO_PUBLIC_API_URL
-  ) {
-    throw new Error(
-      'Set EXPO_PUBLIC_API_URL as an EAS environment variable (ending in /v1): a production build without it would have no accounts or sync.',
-    );
-  }
+  // Set only on EAS's own servers.
+  if (process.env.EAS_BUILD_PROFILE === 'production') requireReleaseSettings('build');
 
   // Only a build that says it is the real app gets the real ID, so a local build never can.
-  // `eas.json` sets this for build profiles only: set it by hand for other `eas` commands.
+  // `eas.json` sets this for build profiles only: set it by hand for other `eas` commands
+  // (`npm run update` does it for updates).
   const dev = process.env.APP_VARIANT !== 'production';
   const base = config as ExpoConfig;
 

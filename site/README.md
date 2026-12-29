@@ -27,3 +27,5 @@ Play Console. Set these on the server:
 ## The Play data-safety form
 
 Remember that Android Auto Backup can keep a copy of the app's data in the person's Google account.
+The check for app updates sends Expo a random ID for each install and the IP address, account or not
+(expo-updates' `EAS-Client-ID`). Check whether that has to be declared under _Device or other IDs_.

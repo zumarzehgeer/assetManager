@@ -2,7 +2,11 @@
 module.exports = {
   preset: 'jest-expo',
   setupFiles: ['<rootDir>/src/test/setup.ts'],
-  testMatch: ['<rootDir>/src/**/*.test.ts?(x)', '<rootDir>/plugins/**/*.test.js'],
+  testMatch: [
+    '<rootDir>/src/**/*.test.ts?(x)',
+    '<rootDir>/plugins/**/*.test.js',
+    '<rootDir>/release/**/*.test.js',
+  ],
   transformIgnorePatterns: [
     'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@sentry/react-native|native-base|react-native-svg|@asset-manager/.*)',
   ],

@@ -51,6 +51,9 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "updates": {
+      "url": "https://u.expo.dev/684adebc-d6f3-4970-8935-aaada207afee"
+    },
     "owner": "labs-zumar",
     "extra": {
       "eas": {

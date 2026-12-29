@@ -159,7 +159,13 @@ export default tseslint.config(
   },
   // CommonJS config files (jest.config.cjs and similar).
   {
-    files: ['**/*.cjs', '**/babel.config.js', '**/metro.config.js', '**/plugins/*.js'],
+    files: [
+      '**/*.cjs',
+      '**/babel.config.js',
+      '**/metro.config.js',
+      '**/plugins/*.js',
+      '**/release/*.js',
+    ],
     languageOptions: { sourceType: 'commonjs' },
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },

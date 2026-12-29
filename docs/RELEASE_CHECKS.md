@@ -126,6 +126,18 @@ By hand before a release:
 - Read the audit script's exception list (`scripts/audit-shipped.mjs`): remove any exception whose
   package has since been updated.
 
+## 7. Over-the-air updates
+
+Once, with the first build that has `expo-updates`, and again after changing `eas.json`,
+`app.config.ts` or `release/`:
+
+1. Install a `preview` build. Change a word on a screen, commit it on a branch, and run
+   `npm run update -- preview "Test"`.
+2. The runtime version it prints must be the one on the build's page on expo.dev.
+3. Open the app, wait ten seconds, close it fully and open it again. The new word must show, and
+   there must still be no account screen (sync stays off).
+4. `npx eas-cli@latest update:rollback` in `apps/mobile`; open the app twice and the old word is back.
+
 ## Record
 
 | Date | Check | Result |
