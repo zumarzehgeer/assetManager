@@ -64,6 +64,14 @@ anyone with the address can read `/docs`, and codes are not emailed.
 phones, and nothing of theirs reaches this server before Gate B passes. Only your own
 `development` build syncs to it.
 
+**The `closed` profile is the same app as `preview`, packed as the bundle (AAB) that Play's closed
+test needs**: sync off, no billing, nothing locked. Build it from `apps/mobile` with
+`npx eas-cli@latest build --profile closed --platform android`. It reads the `preview` EAS
+environment on purpose, so the live server address and the RevenueCat key, once they are set for
+`production`, never reach it. **Before its first upload**, set up Play App Signing with the EAS
+keystore (plan F17): with any other key, the Play version cannot install over the `preview` APK,
+and people would lose the entries on their phone.
+
 ## Free-tier limits to know
 
 From the providers' pages on 27 Dec 2026. They change; check again before launch.
@@ -119,7 +127,7 @@ Each step says what comes back to me. Never paste a password or key into a chat 
    `https://asset-manager-api-xxxx.onrender.com/v1`. A development build gets its JavaScript from
    your PC (Metro), which reads `apps/mobile/.env.local` (git-ignored), not EAS variables:
    put `EXPO_PUBLIC_API_URL=<address>/v1` and `EXPO_PUBLIC_SYNC=on` there. Do **not** set the
-   address in EAS for `preview` (Gate B testers' APK, sync off, plan F24). Run a new
+   address in EAS for `preview` (Gate B testers' builds, `closed` too, sync off, plan F24). Run a new
    `development` build once: it also needs the native pieces added since the last build (netinfo,
    RevenueCat, Sentry). The step-by-step phone test is in the section "Testing sync on a phone".
 7. **Test sync against it** with a test account (not real data): sign up, read the code in Render's
