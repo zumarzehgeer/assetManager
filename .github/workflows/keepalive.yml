@@ -25,12 +25,13 @@ jobs:
           API_URL: ${{ vars.API_URL }}
         run: |
           if [ -z "$API_URL" ]; then echo "API_URL is not set; nothing to do."; exit 0; fi
-          # A sleeping server answers 502 for up to a minute while it wakes up, so keep
-          # trying for about 2 minutes before calling it a failure.
-          for attempt in $(seq 1 8); do
+          # A sleeping server answers 502 at once, for up to a minute or more while it wakes up,
+          # so go by the clock and not by a number of tries.
+          give_up=$((SECONDS + 150))
+          while [ "$SECONDS" -lt "$give_up" ]; do
             if curl --fail --silent --show-error --max-time 10 "$API_URL/v1/config"; then
-              echo; echo "Server answered on attempt $attempt."; exit 0
+              echo; echo "Server answered after $SECONDS seconds."; exit 0
             fi
             sleep 5
           done
-          echo "Server did not answer within about 2 minutes."; exit 1
+          echo "Server did not answer within $SECONDS seconds."; exit 1
