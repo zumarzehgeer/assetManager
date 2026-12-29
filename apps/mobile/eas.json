@@ -21,6 +21,8 @@
       "env": {
         "APP_VARIANT": "production",
         "EXPO_PUBLIC_SYNC": "off",
+        "EXPO_PUBLIC_PRIVACY_URL": "https://zumarzehgeer.github.io/assetManager/privacy.html",
+        "EXPO_PUBLIC_SUPPORT_EMAIL": "labs.zumar@gmail.com",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
